@@ -6,6 +6,8 @@ through the LIGHTSPEED USB dongle, keeps the hardware volume one step below
 maximum so the headset's **Volume+** key is not dropped, and shows the result
 in the bar.
 
+Current release: **0.1.0** (release candidate). See [CHANGELOG](CHANGELOG.md).
+
 ## Features
 
 - Battery percentage and resting millivolts from the G435 dongle (`046d:0acb`;

@@ -9,7 +9,7 @@ license=(MIT)
 depends=(noctalia alsa-lib systemd-libs)
 makedepends=(cargo rust alsa-lib luajit)
 source=("g435-battery-$pkgver.tar.gz")
-sha256sums=("290e755bc4aa02699357870c8efe07a9e968e25ed70c9ad1c171b6d539320356")
+sha256sums=("45abfc45f4da46bf75452fa0e61440c780b42e2fc94cbdc022803930619a146c")
 
 build() {
   unset CFLAGS CXXFLAGS LDFLAGS
