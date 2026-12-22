@@ -18,6 +18,9 @@
 - Helper handles SIGTERM/SIGINT/SIGHUP during a battery read by aborting into
   the session guard, which always sends EXIT_BOOTLOADER instead of leaving
   the dongle in its bridge bootloader.
+- First battery read is deferred 30 s after plugin load/enable/resume so
+  WirePlumber can enumerate the G435 before the plugin enters the bridge
+  bootloader; racing that enumeration wedged audio device discovery at boot.
 
 ## 0.1.0 — 2026-12-22 (release candidate)
 
@@ -49,6 +52,6 @@
 ### Verification
 
 - Helper unit tests: 6/6.
-- Plugin harness: 142 checks, 0 failures.
-- Package build/check: helper 6/6 and plugin 142/0; packaged plugin lint 0/0.
+- Plugin harness: 148 checks, 0 failures.
+- Package build/check: helper 6/6 and plugin 148/0; packaged plugin lint 0/0.
 - Package extract smoke: helper `status` and packaged plugin lint pass.

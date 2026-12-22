@@ -17,6 +17,12 @@ local VOLUME_GUARD_INTERVAL_MS = 20000
 local BUSY_RETRY_MS = 30000
 local ERROR_RETRY_MS = 60000
 local READ_WATCHDOG_MS = 10000
+-- Battery reads enter the dongle bootloader, which stops SET_INTERFACE
+-- while active; racing PipeWire/WirePlumber device enumeration at boot
+-- wedges audio discovery. Defer the first read after load/enable/resume
+-- until enumeration had time to finish. The volume guard is control-only
+-- and safe to run immediately.
+local FIRST_READ_DELAY_MS = 30000
 
 local state = {
   state = "reading",
@@ -421,14 +427,14 @@ function onResume()
     reading = false
     read_started_at = nil
   end
-  next_read_at = 0
+  next_read_at = now + FIRST_READ_DELAY_MS
   last_volume_guard_at = nil
   update()
 end
 
 function onEnable()
   suspended = false
-  next_read_at = 0
+  next_read_at = noctalia.nowMs() + FIRST_READ_DELAY_MS
   last_volume_guard_at = nil
   update()
 end
@@ -442,6 +448,8 @@ publish({
 })
 
 noctalia.setUpdateInterval(2000)
+next_read_at = noctalia.nowMs() + FIRST_READ_DELAY_MS
+last_volume_guard_at = noctalia.nowMs()
 update()
 
 noctalia.state.watch(REFRESH_KEY, function(_value)

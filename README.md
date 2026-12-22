@@ -201,7 +201,9 @@ back to 174 while enabled.
 - Normal reads wait while audio is playing and retry; forced reads may
   interrupt audio/microphone for about 0.6 s.
 - The service stops reads while suspended; on resume it clears a stale
-  in-flight read and refreshes. A watchdog abandons reads that never report
+  in-flight read and refreshes after a 30 s delay (the first read after
+  load/enable waits the same, so PipeWire/WirePlumber can enumerate the
+  dongle before any bootloader session). A watchdog abandons reads that never report
   back, ignores their late callbacks, and schedules the next attempt after a
   backoff — it never runs a second helper while the previous one may still
   be blocked in a HID ioctl, which would keep the dongle in the bootloader.

@@ -304,8 +304,15 @@ end
 
 local function load_service(env)
   _G.noctalia = env.noctalia
+  -- The service defers its first battery read by 30 s after load so
+  -- PipeWire/WirePlumber can enumerate the dongle first; start the fake
+  -- clock before that window and tick to its end so startup reads still
+  -- happen at NOW=0 as the tests expect.
+  if env.NOW == 0 then env.NOW = -30000 end
   local ok, err = pcall(dofile, plugin_dir .. "service.luau")
   if not ok then error("service load failed: " .. tostring(err)) end
+  env.NOW = env.NOW + 30000
+  _G.update()
 end
 
 local function load_widget(env)
@@ -600,7 +607,10 @@ do
   eq(#env.calls.run, 1, "suspend blocks new reads")
 
   _G.onResume()
-  eq(#env.calls.run, 2, "resume starts a read")
+  eq(#env.calls.run, 1, "resume defers the read while devices re-enumerate")
+  env.NOW = 930001
+  _G.update()
+  eq(#env.calls.run, 2, "resume read starts after the delay")
   eq(env.calls.run[2][2], "read", "resume uses a normal read")
   eq(#env.calls.run[2], 2, "resume read is not forced")
   eq(state_of(env).percent, 40, "resumed read updates state")
@@ -613,6 +623,23 @@ do
   load_service(env)
   eq(state_of(env).state, "headset_off", "headset_off reports its own state")
   eq(state_of(env).last_error, nil, "headset_off is not stored as an error")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.read_ok(31, 3675)
+  _G.noctalia = env.noctalia
+  local ok, err = pcall(dofile, plugin_dir .. "service.luau")
+  check(ok, "deferral service loads: " .. tostring(err))
+  eq(#env.calls.run, 0, "first read is deferred after load")
+  env.NOW = 29999
+  _G.update()
+  eq(#env.calls.run, 0, "first read still deferred before the delay")
+  env.NOW = 30000
+  _G.update()
+  eq(#env.calls.run, 1, "first read runs after the delay")
+  eq(state_of(env).percent, 31, "deferred first read completes")
 end
 
 do
