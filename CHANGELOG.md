@@ -41,6 +41,6 @@
 ### Verification
 
 - Helper unit tests: 6/6.
-- Plugin harness: 116 checks, 0 failures.
-- Package build/check: helper 6/6 and plugin 116/0; packaged plugin lint 0/0.
+- Plugin harness: 134 checks, 0 failures.
+- Package build/check: helper 6/6 and plugin 134/0; packaged plugin lint 0/0.
 - Package extract smoke: helper `status` and packaged plugin lint pass.
