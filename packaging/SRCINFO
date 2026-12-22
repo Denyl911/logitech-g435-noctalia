@@ -13,6 +13,6 @@ pkgbase = g435-battery
 	depends = alsa-lib
 	depends = systemd-libs
 	source = g435-battery-0.1.0.tar.gz
-	sha256sums = 532569771f236b327942e4f38a07603a84919d72989b24ed95c151030d215457
+	sha256sums = 8da1448a67882df3a48549c482f64a8c4999f37665a78f64ed16392f31704e12
 
 pkgname = g435-battery
