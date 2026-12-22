@@ -151,6 +151,10 @@ function onClick()
   noctalia.togglePanel("Denyl911/g435-battery:g435-panel")
 end
 
+function onMiddleClick()
+  noctalia.openSettings()
+end
+
 render()
 
 function onIpc(event, _payload)

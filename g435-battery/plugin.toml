@@ -49,6 +49,27 @@ label_key = "settings.notify_errors.label"
 description_key = "settings.notify_errors.description"
 default = false
 
+[[setting]]
+key = "show_percentage"
+type = "bool"
+label_key = "widget.show_percentage.label"
+description_key = "widget.show_percentage.description"
+default = true
+
+[[setting]]
+key = "glyph"
+type = "glyph"
+label_key = "widget.glyph.label"
+description_key = "widget.glyph.description"
+default = "battery"
+
+[[setting]]
+key = "show_voltage"
+type = "bool"
+label_key = "widget.show_voltage.label"
+description_key = "widget.show_voltage.description"
+default = true
+
 [[panel]]
 id = "g435-panel"
 entry = "panel.luau"
@@ -61,26 +82,8 @@ position = "center"
 id = "g435"
 entry = "g435.luau"
 
-  [[widget.setting]]
-  key = "show_percentage"
-  type = "bool"
-  label_key = "widget.show_percentage.label"
-  description_key = "widget.show_percentage.description"
-  default = true
-
-  [[widget.setting]]
-  key = "glyph"
-  type = "glyph"
-  label_key = "widget.glyph.label"
-  description_key = "widget.glyph.description"
-  default = "battery"
-
-  [[widget.setting]]
-  key = "show_voltage"
-  type = "bool"
-  label_key = "widget.show_voltage.label"
-  description_key = "widget.show_voltage.description"
-  default = true
+  [widget.actions]
+  middle = "none"
 
 [[service]]
 id = "monitor"

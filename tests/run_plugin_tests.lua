@@ -864,6 +864,13 @@ do
   }
   load_widget(env)
   eq(last_call(env, "glyph").value, "bluetooth", "custom glyph respected")
+
+  if _G.onMiddleClick then
+    _G.onMiddleClick()
+    eq(env.calls.open_settings, 1, "middle click opens plugin settings")
+  else
+    check(false, "widget defines onMiddleClick")
+  end
 end
 
 local function walk_tree(node, fn)
