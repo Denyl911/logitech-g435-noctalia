@@ -1,69 +1,67 @@
-# g435d — helper for the Logitech G435 Noctalia plugin
+# G435 Battery — Noctalia plugin
 
-M1 delivers the native helper that a future Noctalia Luau plugin will call.
-It reads the G435 battery through the LIGHTSPEED USB dongle and keeps the
-hardware volume one step below maximum so the headset's **Volume+** key is not
-dropped.
+Battery and volume guard for the Logitech G435 Wireless Gaming Headset on
+Linux with [Noctalia](https://noctalia.dev). The plugin reads the battery
+through the LIGHTSPEED USB dongle, keeps the hardware volume one step below
+maximum so the headset's **Volume+** key is not dropped, and shows the result
+in the bar.
 
-This is not the Noctalia plugin yet. The plugin will be M2; it will call this
-helper and publish state to `noctalia.state`.
+## Features
 
-## What it does
+- Battery percentage and resting millivolts from the G435 dongle (`046d:0acb`;
+  `046d:0adf` is ported but not tested here).
+- Clear bar states: `ok`, `busy` (audio playing), `reading`, `no_device`,
+  `error`, and `missing_helper`.
+- Hardware volume guard: sets the G435 playback volume to `max - 1`
+  (174/175, about -0.4 dB) while enabled, so `Volume+` is not dropped at
+  100%.
+- Low-battery notification with a 5-point recovery hysteresis; notification
+  is opt-out via settings.
+- Optional error notifications, de-duplicated by message.
+- Forced refresh (`read --force`) that works even while audio is playing,
+  with a warning that it can interrupt audio/microphone for about 0.6 s.
+- Normal refreshes wait while audio is playing instead of interrupting it.
+- Panel with details and refresh actions (M3).
+- Bar tooltip with state, battery, voltage, last update, audio state, volume
+  guard, and errors.
 
-```text
-g435d read              read battery; JSON; exit 3 if audio is playing
-g435d read --force      read battery even if audio is playing (may interrupt it ~0.6 s)
-g435d volume-guard      set G435 hardware playback volume from max to max-1
-g435d status            JSON snapshot: dongles, audio busy, ALSA volumes
-```
+This is not a charging indicator: the protocol has no charging-state flag.
+The battery percentage is an estimate from resting Li-Po voltage
+(4.2 V = 100 %, 3.4 V = 0 %); while charging the estimate reads high. Show
+the millivolts alongside the percentage.
 
-`read` uses the verified `046d:0acb` sequence from the upstream project:
+The plugin does not expose the G435 microphone-mute button state; that state
+is not reported by the headset/host interface.
 
-1. Enter the Realtek bridge bootloader.
-2. Query remote connection status **before** `GET_BATTERY` (sending battery first can wedge the dongle).
-3. If the voltage is implausible, set remote mode 1 and read again.
-4. Always leave the bootloader, including on errors.
+## Requirements
 
-It supports `046d:0acb` (the upstream sequence; this build shares that code
-and passes its protocol/unit tests, but the live USB open is blocked by
-hidraw permissions until the udev rule is installed) and `046d:0adf`
-(ported, not tested here).
-
-The battery percentage is an estimate from resting Li-Po voltage:
-4.2 V = 100 %, 3.4 V = 0 %. While charging, voltage rises and the estimate
-reads higher than the real charge. There is no charging-state flag in the
-protocol; show the millivolts alongside the percentage.
-
-## Build and test
-
-Requirements: Linux, Rust/Cargo, ALSA development headers, `hidapi`/libudev
-available. On Arch/CachyOS the normal packages are sufficient.
-
-```bash
-make build        # cargo build --release
-make test         # cargo test (protocol/unit tests)
-make e2e          # build + end-to-end checks, including the audio-busy path
-```
-
-The e2e script plays a short tone to exercise the `busy` path. The idle
-`read` needs the udev rule below; without it it will report `hid_error` /
-permission denied and the e2e will print a skip.
-
-## M1 verification
-
-- `make build`, `make test` (5 protocol/unit tests), `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` pass.
-- `make e2e` passes the CLI/status/volume-guard/idempotence/busy/`--force` exit-code checks. It skips the idle USB read in this session because `/dev/hidraw5` is still root-only and audio is busy on the G435.
-- After `make install-udev` and with the G435 idle, `make e2e` should report the idle read; that is the last hardware check.
+- Linux with Noctalia v5.8 or a compatible plugin API 43 host.
+- Rust/Cargo, ALSA development headers, `hidapi`/libudev for building the
+  helper. On Arch/CachyOS the normal packages are sufficient.
+- The G435 connected through its USB 2.4 GHz dongle. Bluetooth is not
+  supported, and other Logitech headsets are not supported.
+- The udev rule for the G435 hidraw node (the only root step). The helper
+  and plugin otherwise run as the user.
 
 ## Install
 
+### 1. Build and install the helper
+
+From this repository:
+
 ```bash
-make install                  # ~/.local/bin/g435d (no root)
-make install-udev             # sudo: udev rule for /dev/hidraw*
+make build          # cargo build --release
+make install        # installs ~/.local/bin/g435d (no root)
 ```
 
-The udev rule grants the logged-in user access to the G435's hidraw node via
-`uaccess`. It is the only root step; the helper itself does not need root.
+The plugin finds `g435d` on `PATH`, or falls back to
+`~/.local/bin/g435d`.
+
+Install the udev rule so the logged-in user can open the G435 hidraw node:
+
+```bash
+make install-udev   # sudo: installs packaging/70-logitech-g435.rules
+```
 
 Equivalent manual commands:
 
@@ -73,9 +71,65 @@ sudo udevadm control --reload
 sudo udevadm trigger
 ```
 
-After changing the rule, replug the headset or trigger the hidraw subsystem.
+Replug the G435 (or trigger the hidraw subsystem) after changing the rule.
+The helper itself does not need root.
 
-## Usage examples
+### 2. Install/enable the plugin
+
+Copy the `g435-battery` directory to your Noctalia plugin directory, for
+example:
+
+```text
+$XDG_DATA_HOME/noctalia/plugins/Denyl911/g435-battery/
+```
+
+(use the plugin path expected by your Noctalia build; the canonical id is
+`Denyl911/g435-battery`). Then enable it and add the `g435` widget to a bar:
+
+```bash
+noctalia msg plugins enable Denyl911/g435-battery
+```
+
+For local development, keep the plugin in the repository and add it as a
+plugin path/source, or reload it after edits. Manifest changes need a config
+reload; `.luau` edits hot-reload. Verify the live bar/widget, not only the
+files: if the widget is missing, check the log and the full
+`Denyl911/g435-battery:g435` entry key.
+
+## Configuration
+
+Plugin settings:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `poll_seconds` | int | 900 | Battery read interval while idle (60–3600). |
+| `volume_guard` | bool | true | Keep G435 playback at `max - 1`. |
+| `low_battery` | int | 15 | Low-battery threshold (1–100). |
+| `notify_low` | bool | true | Show the low-battery notification. |
+| `notify_errors` | bool | false | Show de-duplicated error notifications. |
+
+Widget settings:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `show_percentage` | bool | true | Show the percentage in the bar. |
+| `glyph` | glyph | battery | Bar glyph. |
+| `show_voltage` | bool | true | Show millivolts in the tooltip. |
+
+The service wakes every 2 s; battery reads are throttled by `poll_seconds`
+and skipped while audio is playing. Clicking the widget (or using the panel's
+refresh actions) requests a read; forced actions use `read --force`.
+
+## Helper commands
+
+```text
+g435d read              read battery; JSON; exit 3 if audio is playing
+g435d read --force      read battery even if audio is playing (may interrupt ~0.6 s)
+g435d volume-guard      set G435 hardware playback volume from max to max-1
+g435d status            JSON snapshot: dongles, audio busy, ALSA volumes
+```
+
+Examples:
 
 ```bash
 $ g435d read | jq .
@@ -105,40 +159,64 @@ $ g435d volume-guard | jq .
 ```
 
 Exit codes: `0` success, `2` error, `3` audio busy (read only), `64` usage.
-
-The helper prints JSON on stdout for every outcome. Diagnostics go to stderr
-only when `G435_DEBUG=1` is set (upstream HID traffic logging).
+The helper prints JSON on stdout for every outcome; diagnostics go to stderr
+only when `G435_DEBUG=1` is set.
 
 ## Volume guard
 
 PipeWire/PulseAudio often leave the ALSA playback volume at 175/175 (100 %).
-The G435 firmware drops Volume+ at that point. `volume-guard` sets the G435
+The G435 firmware drops `Volume+` at that point. The guard sets the G435
 playback controls to `max - 1` (174/175, about -0.4 dB, inaudible) and reports
 whether it changed anything. It only touches playback volume on cards with
 `usbid` `046d:0acb` or `046d:0adf`.
 
-The plugin will call this periodically while its `volume_guard` setting is on.
-Disabling the guard lets the user keep hardware volume at 100 %, at the cost
-of Volume+ not working.
+Disabling the guard lets you keep hardware volume at 100 %, at the cost of
+`Volume+` not working. If you intentionally set 175, the guard may bring it
+back to 174 while enabled.
 
-## Protocol and recovery notes
+## Behavior and limitations
 
-- Every read enters and leaves the bootloader. A read that leaves the dongle in
-  bootloader can stop audio; the helper always sends the exit command on the
-  normal error paths, but a hard crash or power loss can still leave it in
-  bootloader. Replug the headset in that case.
+- Every battery read enters and leaves the Realtek bridge bootloader. A read
+  that leaves the dongle in bootloader can stop audio; the helper sends the
+  exit command on normal error paths, but a hard crash/power loss can leave
+  it in bootloader. Replug the headset in that case.
 - Do not send `GET_BATTERY` as the first command after entering bootloader;
   the upstream project measured a wedge where the dongle acknowledged but
-  returned no data until replug. This helper follows the safe order.
+  returned no data until replug. The helper follows the safe order.
+- Normal reads wait while audio is playing and retry; forced reads may
+  interrupt audio/microphone for about 0.6 s.
 - If reads fail repeatedly, treat it as a replug/recovery case, not a retry
   loop.
-- The dongle is USB 2.4 GHz only. This helper does not support the G435 over
-  Bluetooth, and it does not support other Logitech headsets.
+- The battery estimate is from voltage, not coulomb counting; there is no
+  charging-state flag.
+- The dongle is USB 2.4 GHz only. Bluetooth is not supported, and other
+  Logitech headsets are not supported.
+- The G435 microphone-mute button state is not exposed by the headset/host
+  interface; do not expect a mic-mute value from this plugin.
+
+## Development and tests
+
+```bash
+make build           # cargo build --release
+make test            # cargo test (protocol/unit tests)
+make e2e             # build + helper e2e, including busy/--force
+luajit tests/run_plugin_tests.lua   # Luau service/widget tests
+noctalia plugins lint g435-battery  # manifest/settings lint
+```
+
+`make e2e` exercises the CLI, status, volume guard, busy, and forced-read
+paths. The idle USB read is skipped when audio is still playing or the hidraw
+permission/udev rule is not active; the script prints the reason. With the
+G435 idle and the udev rule installed, it should report the idle read.
+
+Protocol/recovery notes are in `docs/PROTOCOL.md`. The plugin tests use a
+simulated `noctalia` environment; the helper e2e uses the real device when
+available.
 
 ## Credits / license
 
 Derived from [deddroid/logitech-g435-battery](https://github.com/deddroid/logitech-g435-battery)
 (MIT). The `0x0ADF` framing and voltage curve are derived from
 [portyporty/g435-battery-percentage](https://github.com/portyporty/g435-battery-percentage)
-(MIT). See `LICENSE` and `THIRD-PARTY-NOTICES`. Protocol notes are in
-`docs/PROTOCOL.md`.
+(MIT). See `LICENSE` and `THIRD-PARTY-NOTICES`. M3 adds the panel and
+packaging; this README will be updated with those details.
