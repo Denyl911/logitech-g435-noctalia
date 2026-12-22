@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Watchdog no longer starts a concurrent battery read when a helper times
+  out blocked in a HID ioctl; the retry waits for the error backoff instead
+  of keeping the dongle in the bootloader (could wedge PipeWire/WirePlumber
+  enumeration of the G435 at boot).
+- Helper always sends EXIT_BOOTLOADER via the session guard, including when
+  ENTER_BOOTLOADER's ACK times out after the report was sent.
+
 ## 0.1.0 — 2026-12-22 (release candidate)
 
 ### Added

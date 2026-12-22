@@ -200,8 +200,10 @@ back to 174 while enabled.
 - Normal reads wait while audio is playing and retry; forced reads may
   interrupt audio/microphone for about 0.6 s.
 - The service stops reads while suspended; on resume it clears a stale
-  in-flight read and refreshes. A watchdog retries a read that never reports
-  back and ignores late callbacks from previous attempts.
+  in-flight read and refreshes. A watchdog abandons reads that never report
+  back, ignores their late callbacks, and schedules the next attempt after a
+  backoff — it never runs a second helper while the previous one may still
+  be blocked in a HID ioctl, which would keep the dongle in the bootloader.
 - Low/error notifications latch: low battery returns after recovery above
   threshold + 5, errors are de-duplicated by message, and a config change
   resets the latches and starts a fresh read. Latches survive service restarts.

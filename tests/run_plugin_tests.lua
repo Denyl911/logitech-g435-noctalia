@@ -613,8 +613,8 @@ do
 
   env.NOW = 11000
   _G.update()
-  eq(#env.calls.run, 2, "watchdog starts retry")
-  eq(state_of(env).reading, true, "watchdog retry is in flight")
+  eq(#env.calls.run, 1, "watchdog does not start a concurrent retry")
+  eq(state_of(env).reading, false, "watchdog abandons the timed-out read")
 
   local stale = env.pending_reads[1]
   stale.cb({
@@ -623,6 +623,14 @@ do
     stderr = "",
   })
   eq(state_of(env).percent, nil, "stale read callback ignored")
+
+  env.NOW = 70999
+  _G.update()
+  eq(#env.calls.run, 1, "watchdog retry waits for backoff")
+  env.NOW = 71000
+  _G.update()
+  eq(#env.calls.run, 2, "watchdog retry starts after backoff")
+  eq(state_of(env).reading, true, "watchdog retry is in flight")
 
   local retry = env.pending_reads[2]
   retry.cb({

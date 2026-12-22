@@ -354,8 +354,10 @@ function update()
       state = "error",
       last_error = "g435d read timed out; retrying",
     }, { "busy_since" })
+    -- Do not start another read now: the old helper may still be blocked in
+    -- a HID ioctl with the dongle in the bootloader. Its late callback is
+    -- ignored (generation bump above); the next attempt runs after backoff.
     next_read_at = now + ERROR_RETRY_MS
-    start_read(false)
     return
   end
   if reading then return end

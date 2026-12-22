@@ -233,11 +233,14 @@ mod acb {
     /// session is two commands. GET_BATTERY is never the first one: sent
     /// first it has left the dongle answering nothing until replugged.
     pub fn read_millivolts(dev: &HidDevice) -> Result<u16> {
-        let ack = bridge(dev, &ENTER_BOOTLOADER, &[])?;
+        // Guard first: if ENTER was sent but its ACK timed out, the dongle is
+        // in the bootloader and the guard's Drop still sends EXIT.
+        let enter = bridge(dev, &ENTER_BOOTLOADER, &[]);
+        let mut s = Session { dev, seq: 1 };
+        let ack = enter?;
         if ack != ACK_OK && ack != ACK_ALREADY {
             debug(|| format!("unexpected enter ack {ack:02x}"));
         }
-        let mut s = Session { dev, seq: 1 };
         drain(dev)?;
 
         let connected = s.query(
