@@ -12,7 +12,7 @@
   "widget.show_percentage.label": "Show percentage",
   "widget.show_percentage.description": "Show the battery percentage in the bar widget.",
   "widget.glyph.label": "Glyph",
-  "widget.glyph.description": "Icon shown in the bar widget.",
+  "widget.glyph.description": "Icon shown in the bar widget. Use battery to make it follow the battery percentage.",
   "widget.show_voltage.label": "Show voltage in tooltip",
   "widget.show_voltage.description": "Include the battery voltage in the widget tooltip.",
   "ui.title": "G435",

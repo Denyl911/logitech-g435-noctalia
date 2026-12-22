@@ -14,6 +14,16 @@ function M.format_age(ms)
   return math.floor(hours / 24) .. " d"
 end
 
+function M.battery_glyph(percent, configured)
+  if configured ~= nil and configured ~= "battery" then return configured end
+  if percent == nil then return "battery" end
+  local p = math.floor(percent)
+  if p >= 66 then return "battery-3" end
+  if p >= 33 then return "battery-2" end
+  if p >= 10 then return "battery-1" end
+  return "battery-off"
+end
+
 function M.volume_text(state, tr, prefix)
   if state.volume_guard == "disabled" then return tr(prefix .. ".volume_disabled") end
   if state.volume_guard == "no_device" then return tr(prefix .. ".volume_no_device") end

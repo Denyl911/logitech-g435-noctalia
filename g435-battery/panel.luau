@@ -52,10 +52,11 @@ function render()
   elseif state.state == "no_device" then
     status_color = "on_surface_variant"
   end
+  local icon = fmt.battery_glyph(state.percent, "battery")
 
   local children = {}
   children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
-    ui.glyph({ name = "battery", size = 18, color = status_color }),
+    ui.glyph({ name = icon, size = 18, color = status_color }),
     ui.label({
       text = tr("panel.title") .. " · " .. state_text(raw),
       fontSize = 16,

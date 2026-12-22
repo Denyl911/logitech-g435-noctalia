@@ -688,7 +688,7 @@ do
   }
   load_widget(env)
 
-  eq(last_call(env, "glyph").value, "battery", "widget glyph")
+  eq(last_call(env, "glyph").value, "battery-1", "widget glyph follows percentage")
   eq(last_call(env, "text").value, "31%", "widget percentage")
   eq(last_call(env, "glyph_color").value, "primary", "widget ok color")
 
@@ -804,6 +804,62 @@ do
   load_widget(env)
   eq(last_call(env, "text").value, "100%", "widget shows 100%")
   eq(last_call(env, "glyph_color").value, "primary", "widget clamps threshold to 99")
+end
+
+do
+  local env = make_env()
+  env.config.show_percentage = true
+  env.config.glyph = "battery"
+  env.config.show_voltage = false
+  env.config.low_battery = 15
+  local function check(percent, expected)
+    env.state_store.g435 = {
+      state = "ok",
+      percent = percent,
+      millivolts = 3675,
+      updated_at = env.NOW,
+      last_error = nil,
+      audio_busy = false,
+      volume_guard = "ok",
+      volume_value = 174,
+      volume_max = 175,
+      helper_available = true,
+      poll_seconds = 900,
+      reading = false,
+      busy_since = nil,
+    }
+    load_widget(env)
+    eq(last_call(env, "glyph").value, expected, "battery glyph at " .. percent .. "%")
+  end
+  check(100, "battery-3")
+  check(80, "battery-3")
+  check(66, "battery-3")
+  check(65, "battery-2")
+  check(50, "battery-2")
+  check(33, "battery-2")
+  check(32, "battery-1")
+  check(10, "battery-1")
+  check(9, "battery-off")
+  check(0, "battery-off")
+
+  env.config.glyph = "bluetooth"
+  env.state_store.g435 = {
+    state = "ok",
+    percent = 80,
+    millivolts = 3675,
+    updated_at = env.NOW,
+    last_error = nil,
+    audio_busy = false,
+    volume_guard = "ok",
+    volume_value = 174,
+    volume_max = 175,
+    helper_available = true,
+    poll_seconds = 900,
+    reading = false,
+    busy_since = nil,
+  }
+  load_widget(env)
+  eq(last_call(env, "glyph").value, "bluetooth", "custom glyph respected")
 end
 
 local function walk_tree(node, fn)

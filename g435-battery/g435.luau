@@ -28,8 +28,9 @@ local function render()
   local glyph = noctalia.getConfig("glyph") or "battery"
   local show_voltage = noctalia.getConfig("show_voltage") ~= false
   local threshold = math.min(99, tonumber(noctalia.getConfig("low_battery")) or 15)
+  local icon = fmt.battery_glyph(state ~= nil and state.percent or nil, glyph)
 
-  barWidget.setGlyph(glyph)
+  barWidget.setGlyph(icon)
 
   local text = ""
   local color = "primary"
@@ -76,7 +77,7 @@ local function render()
 
   last_text = text
   last_color = color
-  last_glyph = glyph
+  last_glyph = icon
 
   local dir = noctalia.pluginDataDir()
   if dir ~= nil then
