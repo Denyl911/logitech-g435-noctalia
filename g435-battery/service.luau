@@ -15,6 +15,7 @@ local SELFTEST_FILE = "g435-selftest.json"
 local VOLUME_GUARD_INTERVAL_MS = 20000
 local BUSY_RETRY_MS = 30000
 local ERROR_RETRY_MS = 60000
+local READ_WATCHDOG_MS = 10000
 
 local state = {
   state = "reading",
@@ -39,6 +40,9 @@ local next_read_at = 0
 local last_volume_guard_at = nil
 local volume_guard_pending = false
 local reading = false
+local read_started_at = nil
+local read_generation = 0
+local suspended = false
 local busy_since = nil
 local low_notified = false
 local last_error_notified = nil
@@ -242,6 +246,9 @@ local function start_read(force)
   end
 
   reading = true
+  read_started_at = now
+  read_generation = read_generation + 1
+  local generation = read_generation
   publish({
     reading = true,
     helper_available = true,
@@ -253,7 +260,9 @@ local function start_read(force)
     args[#args + 1] = "--force"
   end
   local accepted = noctalia.runAsync(args, function(result)
+    if generation ~= read_generation then return end
     reading = false
+    read_started_at = nil
     handle_read(result)
     if refresh_queued then
       refresh_queued = false
@@ -264,7 +273,9 @@ local function start_read(force)
   end)
 
   if accepted == false then
+    read_generation = read_generation + 1
     reading = false
+    read_started_at = nil
     publish({
       reading = false,
       state = "error",
@@ -337,6 +348,20 @@ end
 
 function update()
   local now = noctalia.nowMs()
+  if suspended then return end
+  if reading and read_started_at ~= nil and now - read_started_at > READ_WATCHDOG_MS then
+    read_generation = read_generation + 1
+    reading = false
+    read_started_at = nil
+    publish({
+      reading = false,
+      state = "error",
+      last_error = "g435d read timed out; retrying",
+    }, { "busy_since" })
+    next_read_at = now + ERROR_RETRY_MS
+    start_read(false)
+    return
+  end
   if reading then return end
   if now >= next_read_at then
     start_read(false)
@@ -371,7 +396,27 @@ function onIpc(event, _payload)
   end
 end
 
+function onSuspend()
+  suspended = true
+end
+
+function onResume()
+  suspended = false
+  local now = noctalia.nowMs()
+  if reading and read_started_at ~= nil and now - read_started_at > READ_WATCHDOG_MS then
+    read_generation = read_generation + 1
+    reading = false
+    read_started_at = nil
+  end
+  next_read_at = 0
+  last_volume_guard_at = nil
+  update()
+end
+
 function onEnable()
+  suspended = false
+  next_read_at = 0
+  last_volume_guard_at = nil
   update()
 end
 

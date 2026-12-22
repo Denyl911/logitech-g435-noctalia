@@ -78,6 +78,7 @@ local function make_env()
     helper_path = "/home/tester/.local/bin/g435d",
     helper_exists = true,
     queue = {},
+    pending_reads = {},
     decode = {},
     state_store = {},
     watchers = {},
@@ -121,6 +122,12 @@ local function make_env()
 
   function env.read_ok(percent, millivolts)
     env.push({ ok = true, percent = percent, millivolts = millivolts })
+  end
+
+  function env.json(value)
+    local stdout = json_encode(value)
+    env.decode[stdout] = value
+    return stdout
   end
 
   function env.read_busy()
@@ -176,6 +183,10 @@ local function make_env()
     },
     runAsync = function(argv, cb)
       env.calls.run[#env.calls.run + 1] = argv
+      if env.defer_reads then
+        env.pending_reads[#env.pending_reads + 1] = { argv = argv, cb = cb }
+        return true
+      end
       local result = table.remove(env.queue, 1)
       if result == nil then
         env.unexpected = true
@@ -452,6 +463,57 @@ do
   env.push({ ok = false, error = "boom2" }, 2)
   _G.update()
   eq(#env.calls.notifications, 2, "new error notified")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.read_ok(31, 3675)
+  load_service(env)
+  eq(state_of(env).percent, 31, "lifecycle startup reads battery")
+
+  env.NOW = 900001
+  _G.onSuspend()
+  env.read_ok(40, 4000)
+  _G.update()
+  eq(#env.calls.run, 1, "suspend blocks new reads")
+
+  _G.onResume()
+  eq(#env.calls.run, 2, "resume starts a read")
+  eq(env.calls.run[2][2], "read", "resume uses a normal read")
+  eq(#env.calls.run[2], 2, "resume read is not forced")
+  eq(state_of(env).percent, 40, "resumed read updates state")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.defer_reads = true
+  env.read_ok(31, 3675)
+  load_service(env)
+  eq(state_of(env).reading, true, "watchdog starts with read in flight")
+
+  env.NOW = 11000
+  _G.update()
+  eq(#env.calls.run, 2, "watchdog starts retry")
+  eq(state_of(env).reading, true, "watchdog retry is in flight")
+
+  local stale = env.pending_reads[1]
+  stale.cb({
+    exitCode = 0,
+    stdout = env.json({ ok = true, percent = 99, millivolts = 4000 }),
+    stderr = "",
+  })
+  eq(state_of(env).percent, nil, "stale read callback ignored")
+
+  local retry = env.pending_reads[2]
+  retry.cb({
+    exitCode = 0,
+    stdout = env.json({ ok = true, percent = 55, millivolts = 4200 }),
+    stderr = "",
+  })
+  eq(state_of(env).percent, 55, "retry read completes")
+  eq(state_of(env).state, "ok", "retry returns to ok")
 end
 
 -- 6. selftest IPC writes the current snapshot.
