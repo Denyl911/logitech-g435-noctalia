@@ -35,20 +35,28 @@ fn card_name(path: &Path) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// True if any G435 PCM substream is RUNNING. PipeWire/PulseAudio close the
-/// device a few seconds after playback ends, so this is a good "idle" test.
+/// True if any G435 playback PCM substream is RUNNING. Capture/microphone
+/// streams are ignored: an open microphone is not audio playing.
 pub fn headset_busy() -> bool {
     cards().any(|card| {
         let Ok(pcms) = fs::read_dir(&card) else {
             return false;
         };
         pcms.flatten()
-            .filter(|p| p.file_name().to_string_lossy().starts_with("pcm"))
+            .filter(|p| is_playback_pcm(&p.path()))
             .filter_map(|p| fs::read_dir(p.path()).ok())
             .flat_map(|subs| subs.flatten())
             .filter_map(|sub| fs::read_to_string(sub.path().join("status")).ok())
             .any(|status| status.contains("RUNNING"))
     })
+}
+
+/// ALSA proc names playback PCM directories `pcmC0D0p` and capture ones
+/// `pcmC0D0c`; only the playback direction should block a battery read.
+fn is_playback_pcm(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with("pcm") && name.ends_with('p'))
 }
 
 /// If `fix` is true, move any G435 playback volume at its maximum down one
@@ -108,4 +116,16 @@ pub fn volume_guard() -> Result<Vec<VolumeControl>, String> {
 /// Read the current G435 playback volume without changing it.
 pub fn volume_snapshot() -> Result<Vec<VolumeControl>, String> {
     controls(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn playback_pcm_only() {
+        assert!(!is_playback_pcm(Path::new("/proc/asound/card0/pcmC0D0c")));
+        assert!(is_playback_pcm(Path::new("/proc/asound/card0/pcmC0D0p")));
+        assert!(!is_playback_pcm(Path::new("/proc/asound/card0/pcmC0D0p/sub0")));
+    }
 }

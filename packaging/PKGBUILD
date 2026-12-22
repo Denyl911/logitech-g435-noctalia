@@ -9,8 +9,10 @@ license=(MIT)
 depends=(noctalia alsa-lib systemd-libs)
 makedepends=(cargo rust alsa-lib luajit)
 source=("g435-battery-$pkgver.tar.gz")
-sha256sums=("45abfc45f4da46bf75452fa0e61440c780b42e2fc94cbdc022803930619a146c")
+sha256sums=("e7f6f9a2f1e56fe7c3ffb01d43525344bb3a241cf8c14a6cc7b818d8f8b0d4ee")
 
+# makepkg's CFLAGS/LDFLAGS break the hidapi static link (undefined hid_*);
+# build/check with the toolchain defaults.
 build() {
   unset CFLAGS CXXFLAGS LDFLAGS
   cd "$srcdir/helper"
@@ -18,6 +20,7 @@ build() {
 }
 
 check() {
+  # Same unset as build(): the tests link the helper too.
   unset CFLAGS CXXFLAGS LDFLAGS
   cd "$srcdir/helper"
   cargo test --release

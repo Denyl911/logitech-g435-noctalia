@@ -8,7 +8,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 fail=0
 ok()   { printf '  ok:   %s\n' "$1"; }
-skip() { printf '  skip: %s\n' "$1"; }
+skip() { SKIP_USED=1; printf '  skip: %s\n' "$1"; }
 bad()  { printf '  FAIL: %s\n' "$1" >&2; fail=1; }
 
 [[ -x $BIN ]] || { echo "missing binary: $BIN (run make build)" >&2; exit 1; }
@@ -77,27 +77,27 @@ set +e
 busy_out=$("$BIN" read 2>"$TMP/busy.err")
 busy_rc=$?
 set -e
-kill "$player" 2>/dev/null || true
-wait "$player" 2>/dev/null || true
 if [[ $busy_rc -eq 3 ]] && printf '%s' "$busy_out" | grep -q '"busy":true'; then
   ok "read exits 3 while audio is playing"
 else
   bad "read did not return busy (rc=$busy_rc out=$busy_out err=$(cat "$TMP/busy.err"))"
 fi
 
-# --force must bypass the busy check; either it reads (rc 0) or it reports a
-# USB/device error (rc 2). It must not return the busy code.
+# --force must bypass the busy check while the tone is still playing.
 set +e
 force_out=$("$BIN" read --force 2>"$TMP/force.err")
 force_rc=$?
 set -e
-if [[ $force_rc -eq 0 ]]; then
-  ok "read --force bypasses busy and reads"
-elif [[ $force_rc -eq 2 ]] && printf '%s' "$force_out" | grep -q '"ok":false'; then
-  ok "read --force exits 2 on USB error (permission/device)"
+if [[ $force_rc -eq 0 ]] && printf '%s' "$force_out" | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("ok") is True else 1)'; then
+  ok "read --force while busy reads"
+elif [[ $force_rc -eq 2 ]]; then
+  skip "read --force while busy returned USB/device error (rc 2): $(printf '%s' "$force_out$force_err" | tr '\n' ' '); not counted as pass"
 else
-  bad "read --force unexpected rc=$force_rc out=$force_out err=$(cat "$TMP/force.err")"
+  bad "read --force while busy unexpected rc=$force_rc out=$force_out err=$(cat "$TMP/force.err")"
 fi
+
+kill "$player" 2>/dev/null || true
+wait "$player" 2>/dev/null || true
 
 # Idle path. If something else is still playing on the G435, there is no
 # idle read to verify; skip rather than mistake the busy exit for a failure.
@@ -140,5 +140,8 @@ if [[ $fail -ne 0 ]]; then
   echo "e2e: FAILURES"
   exit 1
 fi
-echo "e2e: OK"
-[[ -n ${SKIP_USED:-} ]] || true
+if [[ -n ${SKIP_USED:-} ]]; then
+  echo "e2e: OK with skips"
+else
+  echo "e2e: OK"
+fi

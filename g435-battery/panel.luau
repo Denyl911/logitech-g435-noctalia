@@ -10,20 +10,10 @@ local FORCE_REFRESH_KEY = "g435_force_refresh"
 
 local confirm_force = false
 local render
+local fmt = dofile(noctalia.pluginDir() .. "/format.luau")
 
 local function tr(key)
   return noctalia.tr(key)
-end
-
-local function format_age(ms)
-  if ms == nil then return "—" end
-  local seconds = math.floor(math.max(0, ms) / 1000)
-  if seconds < 60 then return seconds .. "s" end
-  local minutes = math.floor(seconds / 60)
-  if minutes < 60 then return minutes .. " min" end
-  local hours = math.floor(minutes / 60)
-  if hours < 24 then return hours .. " h" end
-  return math.floor(hours / 24) .. " d"
 end
 
 local function state_text(state)
@@ -32,17 +22,6 @@ local function state_text(state)
   local label = tr(key)
   if label == key then return tostring(state.state) end
   return label
-end
-
-local function volume_text(state)
-  if state.volume_guard == "disabled" then return tr("panel.volume_disabled") end
-  if state.volume_guard == "no_device" then return tr("panel.volume_no_device") end
-  if state.volume_guard == "unavailable" then return tr("panel.volume_unavailable") end
-  if state.volume_value ~= nil and state.volume_max ~= nil then
-    local label = state.volume_guard == "fixed" and tr("panel.volume_fixed") or tr("panel.volume_ok")
-    return label .. " (" .. math.floor(state.volume_value) .. "/" .. math.floor(state.volume_max) .. ")"
-  end
-  return tr("panel.volume_unknown")
 end
 
 local function request(force)
@@ -137,7 +116,7 @@ function render()
     end
     if state.updated_at ~= nil then
       children[#children + 1] = ui.label({
-        text = tr("panel.last_update") .. ": " .. format_age(noctalia.nowMs() - state.updated_at) .. " " .. tr("panel.ago"),
+        text = tr("panel.last_update") .. ": " .. fmt.format_age(noctalia.nowMs() - state.updated_at) .. " " .. tr("panel.ago"),
         color = "on_surface_variant",
       })
     end
@@ -154,7 +133,7 @@ function render()
   })
   children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
     ui.label({ text = tr("panel.volume"), width = 90, color = "on_surface_variant" }),
-    ui.label({ text = volume_text(state) }),
+    ui.label({ text = fmt.volume_text(state, tr, "panel") }),
   })
   children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
     ui.label({ text = tr("panel.helper"), width = 90, color = "on_surface_variant" }),
@@ -166,7 +145,7 @@ function render()
   })
   children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
     ui.label({ text = tr("panel.low_threshold"), width = 90, color = "on_surface_variant" }),
-    ui.label({ text = math.floor(tonumber(noctalia.getConfig("low_battery")) or 15) .. "%" }),
+    ui.label({ text = math.floor(math.min(99, tonumber(noctalia.getConfig("low_battery")) or 15)) .. "%" }),
   })
 
   if state.state == "busy" then

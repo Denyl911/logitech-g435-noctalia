@@ -240,6 +240,7 @@ local function make_env()
       env.calls.logs[#env.calls.logs + 1] = message
     end,
     pluginDataDir = function() return "/tmp/g435-plugin-data" end,
+    pluginDir = function() return plugin_dir end,
     togglePanel = function(id)
       env.calls.toggles[#env.calls.toggles + 1] = id
     end,
@@ -400,11 +401,24 @@ do
   eq(state_of(env).volume_guard, "ok", "guard returns to ok")
   eq(#env.calls.run, 4, "third volume guard")
 
+  env.read_ok(50, 4000)
   env.config.volume_guard = false
   _G.onConfigChanged()
   eq(state_of(env).volume_guard, "disabled", "guard disabled by config")
   eq(state_of(env).volume_value, nil, "guard value cleared")
-  eq(#env.calls.run, 4, "disabling does not call the helper")
+  eq(#env.calls.run, 5, "config change starts one read")
+  eq(env.calls.run[5][2], "read", "config change read is normal")
+end
+
+-- 3b. Volume guard with no device reports no_device, not ok.
+do
+  local env = make_env()
+  env.config.volume_guard = true
+  env.read_ok(50, 4000)
+  env.push({ ok = true, device = false, changed = false, controls = {} })
+  load_service(env)
+  eq(state_of(env).volume_guard, "no_device", "guard reports no device")
+  eq(state_of(env).volume_value, nil, "guard value cleared")
 end
 
 -- 4. Low battery notification with recovery hysteresis.
@@ -432,6 +446,35 @@ do
   env.read_ok(10, 3600)
   _G.update()
   eq(#env.calls.notifications, 2, "notifies again after recovery")
+end
+
+-- 4b. Changing settings starts an immediate read instead of waiting for the poll.
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.poll_seconds = 3600
+  env.config.low_battery = 15
+  env.read_ok(50, 4000)
+  load_service(env)
+  eq(#env.calls.run, 1, "startup read")
+
+  env.NOW = 3599000
+  env.read_ok(60, 4000)
+  env.config.low_battery = 80
+  _G.onConfigChanged()
+  eq(#env.calls.run, 2, "config change starts an immediate read")
+  eq(state_of(env).percent, 60, "immediate read completes")
+end
+
+-- 4c. A low threshold above 99 is clamped; 100 is not an unreachable latch.
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.low_battery = 100
+  env.read_ok(100, 4200)
+  load_service(env)
+  eq(#env.calls.notifications, 0, "threshold 100 clamped, no low notification")
+  eq(state_of(env).low_notified, false, "no low latch at 100")
 end
 
 -- 5. Missing helper and ~/.local/bin fallback.
@@ -733,6 +776,29 @@ do
   eq(last_call(env, "text").value, "…", "reading ellipsis")
 end
 
+do
+  local env = make_env()
+  env.config.low_battery = 100
+  env.state_store.g435 = {
+    state = "ok",
+    percent = 100,
+    millivolts = 4200,
+    updated_at = env.NOW,
+    last_error = nil,
+    audio_busy = false,
+    volume_guard = "ok",
+    volume_value = 174,
+    volume_max = 175,
+    helper_available = true,
+    poll_seconds = 900,
+    reading = false,
+    busy_since = nil,
+  }
+  load_widget(env)
+  eq(last_call(env, "text").value, "100%", "widget shows 100%")
+  eq(last_call(env, "glyph_color").value, "primary", "widget clamps threshold to 99")
+end
+
 local function walk_tree(node, fn)
   if type(node) ~= "table" then return end
   fn(node)
@@ -761,6 +827,7 @@ end
 
 do
   local env = make_env()
+  env.config.low_battery = 100
   env.state_store.g435 = {
     state = "ok",
     percent = 31,
@@ -780,6 +847,8 @@ do
   local root = env.panel.current
   check(find_label(root, "31%") ~= nil, "panel shows battery percentage")
   check(find_label(root, "3675 mV") ~= nil, "panel shows voltage")
+  check(find_label(root, "99%") ~= nil, "panel clamps low threshold to 99")
+  check(find_label(root, "100%") == nil, "panel does not show 100% threshold")
   check(find_button(root, "Refresh") ~= nil, "panel has refresh button")
   check(find_button(root, "Force refresh") ~= nil, "panel has force refresh button")
 

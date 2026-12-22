@@ -15,9 +15,21 @@
 - Packaging: Arch `PKGBUILD`/`SRCINFO`, release tarball, 960x540 WebP thumbnail,
   and README install/package instructions.
 
+### Fixed
+
+- Helper busy detection ignores microphone/capture PCM, so normal reads no
+  longer stall while only the mic is open.
+- e2e forced-read test runs while audio is busy and treats USB/device errors
+  as explicit skips, not passes; skips are summarized.
+- Volume guard reports `no_device` when the headset is absent.
+- Config changes start an immediate read; `low_battery` is clamped to 99 with
+  a reachable recovery; widget/panel displays match.
+- Shared widget/panel formatting; no hardcoded helper usage version; PKGBUILD
+  documents the CFLAGS/LDFLAGS reset.
+
 ### Verification
 
-- Helper unit tests: 5/5.
-- Plugin harness: 104 checks, 0 failures.
-- Package build/check: helper 5/5 and plugin 104/0; packaged plugin lint 0/0.
+- Helper unit tests: 6/6.
+- Plugin harness: 116 checks, 0 failures.
+- Package build/check: helper 6/6 and plugin 116/0; packaged plugin lint 0/0.
 - Package extract smoke: helper `status` and packaged plugin lint pass.

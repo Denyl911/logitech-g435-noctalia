@@ -134,7 +134,8 @@ end
 
 local function maybe_low_battery(percent)
   if not setting_bool("notify_low", true) then return end
-  local threshold = tonumber(noctalia.getConfig("low_battery")) or 15
+  local threshold = math.min(99, tonumber(noctalia.getConfig("low_battery")) or 15)
+  local recovery = math.min(100, threshold + 5)
   if percent <= threshold then
     if not low_notified then
       set_low_notified(true)
@@ -143,7 +144,7 @@ local function maybe_low_battery(percent)
         noctalia.tr("ui.low_battery_message") .. " (" .. math.floor(percent) .. "%)"
       )
     end
-  elseif percent >= threshold + 5 then
+  elseif percent >= recovery then
     set_low_notified(false)
   end
 end
@@ -220,12 +221,6 @@ local function handle_read(result)
 end
 
 local function start_read(force)
-  if reading then
-    refresh_queued = true
-    refresh_force_queued = true
-    return
-  end
-
   local now = noctalia.nowMs()
   local argv = helper_argv()
   if argv == nil then
@@ -321,15 +316,15 @@ local function maybe_volume_guard(now)
   local accepted = noctalia.runAsync({ argv[1], "volume-guard" }, function(result)
     volume_guard_pending = false
     local payload = decode(result)
-    if payload ~= nil and payload.ok == true then
+    if payload ~= nil and payload.device == false then
+      publish({ volume_guard = "no_device" })
+    elseif payload ~= nil and payload.ok == true then
       local control = payload.controls and payload.controls[1]
       publish({
         volume_guard = payload.changed == true and "fixed" or "ok",
         volume_value = control and tonumber(control.value) or nil,
         volume_max = control and tonumber(control.max) or nil,
       })
-    elseif payload ~= nil and payload.device == false then
-      publish({ volume_guard = "no_device" })
     else
       publish({
         volume_guard = "unavailable",
@@ -380,6 +375,7 @@ function onConfigChanged()
     low_notified = false,
     last_error_notified = nil,
   })
+  next_read_at = 0
   update()
 end
 

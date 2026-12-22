@@ -32,7 +32,7 @@ label_key = "settings.low_battery.label"
 description_key = "settings.low_battery.description"
 default = 15
 min = 1
-max = 100
+max = 99
 step = 1
 
 [[setting]]

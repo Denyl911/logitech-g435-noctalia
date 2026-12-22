@@ -106,7 +106,7 @@ Plugin settings:
 | --- | --- | --- | --- |
 | `poll_seconds` | int | 900 | Battery read interval while idle (60–3600). |
 | `volume_guard` | bool | true | Keep G435 playback at `max - 1`. |
-| `low_battery` | int | 15 | Low-battery threshold (1–100). |
+| `low_battery` | int | 15 | Low-battery threshold (1–99). |
 | `notify_low` | bool | true | Show the low-battery notification. |
 | `notify_errors` | bool | false | Show de-duplicated error notifications. |
 
@@ -172,8 +172,9 @@ $ g435d volume-guard | jq .
 ```
 
 Exit codes: `0` success, `2` error, `3` audio busy (read only), `64` usage.
-The helper prints JSON on stdout for every outcome; diagnostics go to stderr
-only when `G435_DEBUG=1` is set.
+The helper prints JSON on stdout for every outcome, including errors. Usage
+and unknown-option messages go to stderr and exit 64; USB/ALSA diagnostics go
+to stderr only when `G435_DEBUG=1` is set.
 
 ## Volume guard
 
@@ -203,7 +204,7 @@ back to 174 while enabled.
   back and ignores late callbacks from previous attempts.
 - Low/error notifications latch: low battery returns after recovery above
   threshold + 5, errors are de-duplicated by message, and a config change
-  resets the latches. Latches survive service restarts.
+  resets the latches and starts a fresh read. Latches survive service restarts.
 - If reads fail repeatedly, treat it as a replug/recovery case, not a retry
   loop.
 - The battery estimate is from voltage, not coulomb counting; there is no

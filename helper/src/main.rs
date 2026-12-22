@@ -18,7 +18,7 @@ use serde_json::json;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "\
-g435d 0.1.0 - headless helper for the Logitech G435 Noctalia plugin
+g435d - headless helper for the Logitech G435 Noctalia plugin
 
 Usage:
   g435d read [--force]       read battery (JSON); exits 3 if audio is playing

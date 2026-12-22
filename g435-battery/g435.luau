@@ -8,6 +8,7 @@ local state = noctalia.state.get("g435") or {}
 local last_text = ""
 local last_glyph = "battery"
 local last_color = "primary"
+local fmt = dofile(noctalia.pluginDir() .. "/format.luau")
 
 local function tr(key)
   return noctalia.tr(key)
@@ -22,33 +23,11 @@ local function state_label()
   return label
 end
 
-local function format_age(ms)
-  if ms == nil then return "—" end
-  local seconds = math.floor(math.max(0, ms) / 1000)
-  if seconds < 60 then return seconds .. "s" end
-  local minutes = math.floor(seconds / 60)
-  if minutes < 60 then return minutes .. " min" end
-  local hours = math.floor(minutes / 60)
-  if hours < 24 then return hours .. " h" end
-  return math.floor(hours / 24) .. " d"
-end
-
-local function volume_text(value)
-  if value.volume_guard == "disabled" then return tr("ui.volume_disabled") end
-  if value.volume_guard == "no_device" then return tr("ui.volume_no_device") end
-  if value.volume_guard == "unavailable" then return tr("ui.volume_unavailable") end
-  if value.volume_value ~= nil and value.volume_max ~= nil then
-    local label = value.volume_guard == "fixed" and tr("ui.volume_fixed") or tr("ui.volume_ok")
-    return label .. " (" .. math.floor(value.volume_value) .. "/" .. math.floor(value.volume_max) .. ")"
-  end
-  return tr("ui.volume_unknown")
-end
-
 local function render()
   local show_percentage = noctalia.getConfig("show_percentage") ~= false
   local glyph = noctalia.getConfig("glyph") or "battery"
   local show_voltage = noctalia.getConfig("show_voltage") ~= false
-  local threshold = tonumber(noctalia.getConfig("low_battery")) or 15
+  local threshold = math.min(99, tonumber(noctalia.getConfig("low_battery")) or 15)
 
   barWidget.setGlyph(glyph)
 
@@ -129,7 +108,7 @@ local function render()
       if state.updated_at ~= nil then
         table.insert(rows, {
           key = tr("ui.last_update"),
-          value = format_age(noctalia.nowMs() - state.updated_at) .. " " .. tr("ui.ago"),
+          value = fmt.format_age(noctalia.nowMs() - state.updated_at) .. " " .. tr("ui.ago"),
         })
       end
     end
@@ -138,7 +117,7 @@ local function render()
       key = tr("ui.audio"),
       value = state.audio_busy and tr("ui.audio_playing") or tr("ui.audio_idle"),
     })
-    table.insert(rows, { key = tr("ui.volume"), value = volume_text(state) })
+    table.insert(rows, { key = tr("ui.volume"), value = fmt.volume_text(state, tr, "ui") })
 
     if state.state == "busy" then
       table.insert(rows, { key = tr("ui.state_busy"), value = tr("ui.busy_hint") })
