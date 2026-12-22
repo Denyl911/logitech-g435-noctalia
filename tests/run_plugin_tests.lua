@@ -870,6 +870,14 @@ local function walk_tree(node, fn)
   end
 end
 
+local function find_glyph(root)
+  local found
+  walk_tree(root, function(node)
+    if node.kind == "glyph" then found = node end
+  end)
+  return found
+end
+
 local function find_button(root, text)
   local found
   walk_tree(root, function(node)
@@ -908,6 +916,8 @@ do
   load_panel(env)
 
   local root = env.panel.current
+  local glyph = find_glyph(root)
+  check(glyph ~= nil and glyph.props.name == "battery-1", "panel glyph follows percentage")
   check(find_label(root, "31%") ~= nil, "panel shows battery percentage")
   check(find_label(root, "3675 mV") ~= nil, "panel shows voltage")
   check(find_label(root, "99%") ~= nil, "panel clamps low threshold to 99")
