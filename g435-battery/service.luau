@@ -30,6 +30,8 @@ local state = {
   poll_seconds = 900,
   reading = false,
   busy_since = nil,
+  low_notified = false,
+  last_error_notified = nil,
 }
 
 local poll_seconds = 900
@@ -40,6 +42,13 @@ local reading = false
 local busy_since = nil
 local low_notified = false
 local last_error_notified = nil
+local previous = noctalia.state.get(STATE_KEY)
+if type(previous) == "table" then
+  low_notified = previous.low_notified == true
+  last_error_notified = previous.last_error_notified
+  state.low_notified = low_notified
+  state.last_error_notified = last_error_notified
+end
 local refresh_queued = false
 local refresh_force_queued = false
 local last_json = nil
@@ -106,19 +115,31 @@ local function publish(patch, clear)
   end
 end
 
+local function set_low_notified(value)
+  if low_notified == value then return end
+  low_notified = value
+  publish({ low_notified = value })
+end
+
+local function set_last_error_notified(value)
+  if last_error_notified == value then return end
+  last_error_notified = value
+  publish({ last_error_notified = value })
+end
+
 local function maybe_low_battery(percent)
   if not setting_bool("notify_low", true) then return end
   local threshold = tonumber(noctalia.getConfig("low_battery")) or 15
   if percent <= threshold then
     if not low_notified then
-      low_notified = true
+      set_low_notified(true)
       noctalia.notify(
         noctalia.tr("ui.low_battery_title"),
         noctalia.tr("ui.low_battery_message") .. " (" .. math.floor(percent) .. "%)"
       )
     end
   elseif percent >= threshold + 5 then
-    low_notified = false
+    set_low_notified(false)
   end
 end
 
@@ -139,6 +160,7 @@ local function handle_read(result)
         millivolts = millivolts,
         updated_at = now,
         last_error = nil,
+        last_error_notified = nil,
         audio_busy = false,
         busy_since = nil,
       }, { "busy_since" })
@@ -186,7 +208,7 @@ local function handle_read(result)
     last_error = message,
   }, { "busy_since" })
   if setting_bool("notify_errors", false) and last_error_notified ~= message then
-    last_error_notified = message
+    set_last_error_notified(message)
     noctalia.notify(noctalia.tr("ui.error_title"), message)
   end
   noctalia.log("g435: " .. message)
@@ -205,12 +227,17 @@ local function start_read(force)
     reading = false
     busy_since = nil
     next_read_at = now + ERROR_RETRY_MS
+    local message = "g435d not found; install the helper"
     publish({
       reading = false,
       helper_available = false,
       state = "missing_helper",
-      last_error = "g435d not found; install the helper",
+      last_error = message,
     }, { "busy_since" })
+    if setting_bool("notify_errors", false) and last_error_notified ~= message then
+      set_last_error_notified(message)
+      noctalia.notify(noctalia.tr("ui.error_title"), message)
+    end
     return
   end
 
@@ -322,7 +349,11 @@ function onConfigChanged()
   last_volume_guard_at = nil
   low_notified = false
   last_error_notified = nil
-  publish({ poll_seconds = poll_seconds })
+  publish({
+    poll_seconds = poll_seconds,
+    low_notified = false,
+    last_error_notified = nil,
+  })
   update()
 end
 

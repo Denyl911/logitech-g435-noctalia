@@ -386,6 +386,74 @@ do
   eq(env.calls.run[1][1], "/home/tester/.local/bin/g435d", "fallback helper path")
 end
 
+-- 5b. Missing helper notifications follow notify_errors and dedupe across restart.
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.notify_errors = true
+  env.helper_on_path = false
+  env.helper_path = nil
+  env.helper_exists = false
+  load_service(env)
+  eq(state_of(env).state, "missing_helper", "missing helper state with notifications")
+  eq(#env.calls.notifications, 1, "missing helper notified when enabled")
+  contains(env.calls.notifications[1].body, "not found", "missing helper notification body")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.notify_errors = false
+  env.helper_on_path = false
+  env.helper_path = nil
+  env.helper_exists = false
+  load_service(env)
+  eq(#env.calls.notifications, 0, "missing helper not notified when disabled")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.notify_low = true
+  env.config.low_battery = 15
+  env.state_store.g435 = { low_notified = true }
+  env.read_ok(10, 3600)
+  load_service(env)
+  eq(#env.calls.notifications, 0, "low latch restored from state")
+  eq(state_of(env).low_notified, true, "low latch persisted in state")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.notify_errors = true
+  env.state_store.g435 = { last_error_notified = "boom" }
+  env.push({ ok = false, error = "boom" }, 2)
+  load_service(env)
+  eq(#env.calls.notifications, 0, "error dedupe restored from state")
+  eq(state_of(env).last_error_notified, "boom", "error dedupe persisted in state")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.config.notify_errors = true
+  env.read_ok(31, 3675)
+  load_service(env)
+  env.NOW = 900001
+  env.push({ ok = false, error = "boom" }, 2)
+  _G.update()
+  eq(#env.calls.notifications, 1, "first error notified")
+  env.NOW = 1800001
+  env.push({ ok = false, error = "boom" }, 2)
+  _G.update()
+  eq(#env.calls.notifications, 1, "same error not repeated")
+  env.NOW = 2700001
+  env.push({ ok = false, error = "boom2" }, 2)
+  _G.update()
+  eq(#env.calls.notifications, 2, "new error notified")
+end
+
 -- 6. selftest IPC writes the current snapshot.
 do
   local env = make_env()
