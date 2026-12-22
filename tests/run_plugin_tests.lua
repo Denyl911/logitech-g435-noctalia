@@ -86,6 +86,43 @@ local function make_env()
     translations = {
       ["ui.low_battery_title"] = "G435 low battery",
       ["ui.low_battery_message"] = "The G435 battery is low",
+      ["panel.title"] = "G435",
+      ["panel.refresh"] = "Refresh",
+      ["panel.force_refresh"] = "Force refresh",
+      ["panel.confirm_force"] = "Confirm force refresh",
+      ["panel.cancel"] = "Cancel",
+      ["panel.force_warning"] = "Forced read can interrupt audio/microphone for ~0.6 s.",
+      ["panel.battery"] = "Battery",
+      ["panel.voltage"] = "Voltage",
+      ["panel.last_update"] = "Last update",
+      ["panel.ago"] = "ago",
+      ["panel.no_data"] = "No battery data yet",
+      ["panel.audio"] = "Audio",
+      ["panel.audio_playing"] = "playing",
+      ["panel.audio_idle"] = "idle",
+      ["panel.volume"] = "Volume guard",
+      ["panel.volume_ok"] = "OK",
+      ["panel.volume_fixed"] = "Fixed",
+      ["panel.volume_disabled"] = "Disabled",
+      ["panel.volume_no_device"] = "No headset",
+      ["panel.volume_unavailable"] = "Unavailable",
+      ["panel.volume_unknown"] = "Unknown",
+      ["panel.helper"] = "Helper",
+      ["panel.helper_ok"] = "Available",
+      ["panel.helper_missing"] = "Not installed",
+      ["panel.poll"] = "Poll interval",
+      ["panel.low_threshold"] = "Low battery",
+      ["panel.busy_hint"] = "Audio is playing; a normal read will wait.",
+      ["panel.reading"] = "Reading…",
+      ["panel.error"] = "Error",
+      ["panel.helper_install"] = "Install g435d and the udev rule, then reload the plugin.",
+      ["panel.waiting"] = "Waiting for service…",
+      ["panel.state_ok"] = "OK",
+      ["panel.state_reading"] = "Reading…",
+      ["panel.state_busy"] = "Busy — audio playing",
+      ["panel.state_no_device"] = "No headset",
+      ["panel.state_error"] = "Error",
+      ["panel.state_missing_helper"] = "Helper missing",
     },
     calls = {
       run = {},
@@ -93,6 +130,7 @@ local function make_env()
       notifications = {},
       logs = {},
       intervals = {},
+      toggles = {},
     },
     config = {
       poll_seconds = 900,
@@ -202,6 +240,9 @@ local function make_env()
       env.calls.logs[#env.calls.logs + 1] = message
     end,
     pluginDataDir = function() return "/tmp/g435-plugin-data" end,
+    togglePanel = function(id)
+      env.calls.toggles[#env.calls.toggles + 1] = id
+    end,
     writeFile = function(path, content)
       env.calls.writes[#env.calls.writes + 1] = { path = path, content = content }
       return true
@@ -216,6 +257,21 @@ local function make_env()
     setText = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "text", value = value } end,
     setGlyphColor = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "glyph_color", value = value } end,
     setTooltip = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "tooltip", value = value } end,
+  }
+
+  env.panel = { renders = {}, current = nil }
+  env.panel.render = function(content)
+    env.panel.current = content
+    env.panel.renders[#env.panel.renders + 1] = content
+  end
+
+  env.ui = {
+    column = function(props, children) return { kind = "column", props = props, children = children } end,
+    row = function(props, children) return { kind = "row", props = props, children = children } end,
+    label = function(props) return { kind = "label", props = props } end,
+    button = function(props) return { kind = "button", props = props } end,
+    spacer = function(props) return { kind = "spacer", props = props } end,
+    glyph = function(props) return { kind = "glyph", props = props } end,
   }
 
   _G.noctalia = env.noctalia
@@ -242,6 +298,14 @@ local function load_widget(env)
   _G.barWidget = env.barWidget
   local ok, err = pcall(dofile, plugin_dir .. "g435.luau")
   if not ok then error("widget load failed: " .. tostring(err)) end
+end
+
+local function load_panel(env)
+  _G.noctalia = env.noctalia
+  _G.panel = env.panel
+  _G.ui = env.ui
+  local ok, err = pcall(dofile, plugin_dir .. "panel.luau")
+  if not ok then error("panel load failed: " .. tostring(err)) end
 end
 
 local function state_of(env)
@@ -516,6 +580,27 @@ do
   eq(state_of(env).state, "ok", "retry returns to ok")
 end
 
+do
+  local env = make_env()
+  env.config.volume_guard = false
+  env.read_ok(31, 3675)
+  env.state_store["g435_refresh"] = 0
+  env.state_store["g435_force_refresh"] = 0
+  load_service(env)
+  eq(state_of(env).percent, 31, "refresh keys startup reads battery")
+
+  env.NOW = 900001
+  env.noctalia.state.set("g435_refresh", 1)
+  eq(#env.calls.run, 2, "normal refresh starts read")
+  eq(env.calls.run[2][2], "read", "normal refresh uses read")
+  eq(#env.calls.run[2], 2, "normal refresh is not forced")
+
+  env.NOW = 900002
+  env.noctalia.state.set("g435_force_refresh", 1)
+  eq(#env.calls.run, 3, "force refresh starts read")
+  eq(env.calls.run[3][3], "--force", "force refresh uses force")
+end
+
 -- 6. selftest IPC writes the current snapshot.
 do
   local env = make_env()
@@ -564,9 +649,9 @@ do
   end
   check(battery_row ~= nil and battery_row.value == "31%", "tooltip has battery percentage")
 
-  env.state_store["g435_refresh"] = 0
   _G.onClick()
-  eq(env.state_store["g435_refresh"], 1, "click requests refresh")
+  eq(#env.calls.toggles, 1, "click opens panel")
+  eq(env.calls.toggles[1], "Denyl911/g435-battery:g435-panel", "click opens panel id")
 
   local busy = {
     state = "busy",
@@ -646,6 +731,84 @@ do
   env.state_store.g435 = reading
   env.watchers.g435[1](reading)
   eq(last_call(env, "text").value, "…", "reading ellipsis")
+end
+
+local function walk_tree(node, fn)
+  if type(node) ~= "table" then return end
+  fn(node)
+  if node.children then
+    for _, child in ipairs(node.children) do walk_tree(child, fn) end
+  end
+end
+
+local function find_button(root, text)
+  local found
+  walk_tree(root, function(node)
+    if node.kind == "button" and node.props.text == text then found = node end
+  end)
+  return found
+end
+
+local function find_label(root, needle)
+  local found
+  walk_tree(root, function(node)
+    if node.kind == "label" and type(node.props.text) == "string" and node.props.text:find(needle, 1, true) then
+      found = node
+    end
+  end)
+  return found
+end
+
+do
+  local env = make_env()
+  env.state_store.g435 = {
+    state = "ok",
+    percent = 31,
+    millivolts = 3675,
+    updated_at = env.NOW - 60000,
+    last_error = nil,
+    audio_busy = false,
+    volume_guard = "ok",
+    volume_value = 174,
+    volume_max = 175,
+    helper_available = true,
+  }
+  env.state_store["g435_refresh"] = 0
+  env.state_store["g435_force_refresh"] = 0
+  load_panel(env)
+
+  local root = env.panel.current
+  check(find_label(root, "31%") ~= nil, "panel shows battery percentage")
+  check(find_label(root, "3675 mV") ~= nil, "panel shows voltage")
+  check(find_button(root, "Refresh") ~= nil, "panel has refresh button")
+  check(find_button(root, "Force refresh") ~= nil, "panel has force refresh button")
+
+  find_button(root, "Refresh").props.onClick()
+  eq(env.state_store["g435_refresh"], 1, "panel refresh requests normal refresh")
+  eq(env.state_store["g435_force_refresh"], 0, "panel refresh is not forced")
+
+  find_button(env.panel.current, "Force refresh").props.onClick()
+  eq(env.state_store["g435_force_refresh"], 0, "force refresh needs confirmation")
+  check(find_button(env.panel.current, "Confirm force refresh") ~= nil, "force confirmation button")
+  find_button(env.panel.current, "Confirm force refresh").props.onClick()
+  eq(env.state_store["g435_force_refresh"], 1, "confirmed force requests force refresh")
+
+  local busy = {
+    state = "busy",
+    percent = 44,
+    millivolts = 3900,
+    updated_at = env.NOW,
+    last_error = nil,
+    audio_busy = true,
+    volume_guard = "ok",
+    volume_value = 174,
+    volume_max = 175,
+    helper_available = true,
+  }
+  env.state_store.g435 = busy
+  env.watchers.g435[1](busy)
+  check(find_label(env.panel.current, "Audio is playing; a normal read will wait.") ~= nil,
+    "panel shows busy hint")
 end
 
 print(string.format("%d checks, %d failures", checks, failures))

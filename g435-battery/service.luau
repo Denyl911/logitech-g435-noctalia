@@ -10,6 +10,7 @@
 
 local STATE_KEY = "g435"
 local REFRESH_KEY = "g435_refresh"
+local FORCE_REFRESH_KEY = "g435_force_refresh"
 local SELFTEST_FILE = "g435-selftest.json"
 
 local VOLUME_GUARD_INTERVAL_MS = 20000
@@ -385,6 +386,8 @@ end
 function onIpc(event, _payload)
   if event == "refresh" then
     request_refresh(false)
+  elseif event == "refresh_force" then
+    request_refresh(true)
   elseif event == "selftest" then
     local dir = noctalia.pluginDataDir()
     if dir ~= nil then
@@ -432,5 +435,9 @@ noctalia.setUpdateInterval(2000)
 update()
 
 noctalia.state.watch(REFRESH_KEY, function(_value)
+  request_refresh(false)
+end)
+
+noctalia.state.watch(FORCE_REFRESH_KEY, function(_value)
   request_refresh(true)
 end)

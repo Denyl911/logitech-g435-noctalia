@@ -1,10 +1,9 @@
 --!nonstrict
 -- Bar widget: G435 battery percentage, state and diagnostics.
 --
--- Click forces a battery read (g435d read --force). The background service
--- publishes the `g435` snapshot; this entry only renders it.
+-- Click opens the details panel. The background service publishes the
+-- `g435` snapshot; this entry only renders it.
 
-local REFRESH_KEY = "g435_refresh"
 local state = noctalia.state.get("g435") or {}
 local last_text = ""
 local last_glyph = "battery"
@@ -169,8 +168,7 @@ function update()
 end
 
 function onClick()
-  local current = tonumber(noctalia.state.get(REFRESH_KEY)) or 0
-  noctalia.state.set(REFRESH_KEY, current + 1)
+  noctalia.togglePanel("Denyl911/g435-battery:g435-panel")
 end
 
 render()

@@ -21,7 +21,7 @@ in the bar.
 - Forced refresh (`read --force`) that works even while audio is playing,
   with a warning that it can interrupt audio/microphone for about 0.6 s.
 - Normal refreshes wait while audio is playing instead of interrupting it.
-- Panel with details and refresh actions (M3).
+- Panel with details and refresh actions.
 - Bar tooltip with state, battery, voltage, last update, audio state, volume
   guard, and errors.
 
@@ -117,8 +117,19 @@ Widget settings:
 | `show_voltage` | bool | true | Show millivolts in the tooltip. |
 
 The service wakes every 2 s; battery reads are throttled by `poll_seconds`
-and skipped while audio is playing. Clicking the widget (or using the panel's
-refresh actions) requests a read; forced actions use `read --force`.
+and skipped while audio is playing. Clicking the widget opens the panel.
+The panel's **Refresh** requests a normal read (it waits while audio is
+playing); **Force refresh** asks for confirmation and runs `read --force`,
+which can interrupt audio/microphone for about 0.6 s.
+
+## Panel
+
+Click the bar widget to open the G435 panel. It shows the current state,
+battery/voltage, last-update age, audio state, volume-guard state, helper
+availability, poll interval and low-battery threshold, plus errors and
+install hints. **Refresh** requests a normal read (waits while audio plays);
+**Force refresh** requires a second click and runs `g435d read --force`.
+The panel reads the service snapshot only; it does not call the helper.
 
 ## Helper commands
 
@@ -185,6 +196,12 @@ back to 174 while enabled.
   returned no data until replug. The helper follows the safe order.
 - Normal reads wait while audio is playing and retry; forced reads may
   interrupt audio/microphone for about 0.6 s.
+- The service stops reads while suspended; on resume it clears a stale
+  in-flight read and refreshes. A watchdog retries a read that never reports
+  back and ignores late callbacks from previous attempts.
+- Low/error notifications latch: low battery returns after recovery above
+  threshold + 5, errors are de-duplicated by message, and a config change
+  resets the latches. Latches survive service restarts.
 - If reads fail repeatedly, treat it as a replug/recovery case, not a retry
   loop.
 - The battery estimate is from voltage, not coulomb counting; there is no

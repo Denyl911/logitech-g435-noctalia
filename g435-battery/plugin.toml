@@ -49,6 +49,14 @@ label_key = "settings.notify_errors.label"
 description_key = "settings.notify_errors.description"
 default = false
 
+[[panel]]
+id = "g435-panel"
+entry = "panel.luau"
+width = 420
+height = 520
+placement = "floating"
+position = "center"
+
 [[widget]]
 id = "g435"
 entry = "g435.luau"
