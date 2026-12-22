@@ -230,10 +230,27 @@ Protocol/recovery notes are in `docs/PROTOCOL.md`. The plugin tests use a
 simulated `noctalia` environment; the helper e2e uses the real device when
 available.
 
+## Packaging
+
+`packaging/PKGBUILD` builds the helper, plugin and udev rule as one Arch
+package (`g435-battery`); `packaging/SRCINFO` is generated with
+`makepkg --printsrcinfo`. The release tarball is
+`packaging/g435-battery-0.1.0.tar.gz`. Build and install it with:
+
+```bash
+cd packaging
+makepkg -f
+sudo pacman -U g435-battery-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+The package installs `/usr/bin/g435d`, the plugin under
+`/usr/share/noctalia/plugins/Denyl911/g435-battery`, and the udev rule.
+Rebuild the tarball and SRCINFO when the source changes.
+
 ## Credits / license
 
 Derived from [deddroid/logitech-g435-battery](https://github.com/deddroid/logitech-g435-battery)
 (MIT). The `0x0ADF` framing and voltage curve are derived from
 [portyporty/g435-battery-percentage](https://github.com/portyporty/g435-battery-percentage)
-(MIT). See `LICENSE` and `THIRD-PARTY-NOTICES`. M3 adds the panel and
-packaging; this README will be updated with those details.
+(MIT). See `LICENSE` and `THIRD-PARTY-NOTICES`. The panel and packaging are
+implemented; see Packaging.

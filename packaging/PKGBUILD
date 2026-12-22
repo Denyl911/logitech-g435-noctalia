@@ -1,0 +1,33 @@
+# Maintainer: Denyl911 <denyl@example.com>
+pkgname=g435-battery
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Noctalia plugin and helper for the Logitech G435 battery and volume guard"
+arch=(x86_64)
+url="https://github.com/Denyl911/logitech-g435-noctalia"
+license=(MIT)
+depends=(noctalia alsa-lib systemd-libs)
+makedepends=(cargo rust alsa-lib luajit)
+source=("g435-battery-$pkgver.tar.gz")
+sha256sums=("290e755bc4aa02699357870c8efe07a9e968e25ed70c9ad1c171b6d539320356")
+
+build() {
+  unset CFLAGS CXXFLAGS LDFLAGS
+  cd "$srcdir/helper"
+  cargo build --release --locked
+}
+
+check() {
+  unset CFLAGS CXXFLAGS LDFLAGS
+  cd "$srcdir/helper"
+  cargo test --release
+  cd "$srcdir"
+  luajit tests/run_plugin_tests.lua "$srcdir"
+}
+
+package() {
+  install -Dm755 "$srcdir/helper/target/release/g435d" "$pkgdir/usr/bin/g435d"
+  install -d "$pkgdir/usr/share/noctalia/plugins/Denyl911"
+  cp -r "$srcdir/g435-battery" "$pkgdir/usr/share/noctalia/plugins/Denyl911/g435-battery"
+  install -Dm644 "$srcdir/packaging/70-logitech-g435.rules" "$pkgdir/etc/udev/rules.d/70-logitech-g435.rules"
+}

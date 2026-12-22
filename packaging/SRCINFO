@@ -1,0 +1,18 @@
+pkgbase = g435-battery
+	pkgdesc = Noctalia plugin and helper for the Logitech G435 battery and volume guard
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/Denyl911/logitech-g435-noctalia
+	arch = x86_64
+	license = MIT
+	makedepends = cargo
+	makedepends = rust
+	makedepends = alsa-lib
+	makedepends = luajit
+	depends = noctalia
+	depends = alsa-lib
+	depends = systemd-libs
+	source = g435-battery-0.1.0.tar.gz
+	sha256sums = 290e755bc4aa02699357870c8efe07a9e968e25ed70c9ad1c171b6d539320356
+
+pkgname = g435-battery
