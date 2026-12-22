@@ -55,6 +55,8 @@ function render()
   local icon = fmt.battery_glyph(state.percent, "battery")
 
   local children = {}
+  -- Title alone on its row: with the action buttons a long state text
+  -- ("Busy - audio playing") pushed them out of the panel.
   children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
     ui.glyph({ name = icon, size = 18, color = status_color }),
     ui.label({
@@ -63,6 +65,8 @@ function render()
       fontWeight = "bold",
       color = status_color,
     }),
+  })
+  children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
     ui.spacer({ flexGrow = 1 }),
     ui.button({
       text = tr("panel.refresh"),
