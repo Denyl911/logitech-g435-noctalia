@@ -9,7 +9,7 @@ license=(MIT)
 depends=(noctalia alsa-lib systemd-libs)
 makedepends=(cargo rust alsa-lib luajit)
 source=("g435-battery-$pkgver.tar.gz")
-sha256sums=("8da1448a67882df3a48549c482f64a8c4999f37665a78f64ed16392f31704e12")
+sha256sums=("447fa41ecfce3706f6e8f489a9b038a037b8c53856adc5dc51e2779393b5dce8")
 
 # makepkg's CFLAGS/LDFLAGS break the hidapi static link (undefined hid_*);
 # build/check with the toolchain defaults.

@@ -95,6 +95,7 @@ local function make_env()
       ["ui.low_battery_message"] = "The G435 battery is low",
       ["panel.title"] = "G435",
       ["panel.refresh"] = "Refresh",
+      ["panel.settings"] = "Settings",
       ["panel.force_refresh"] = "Force refresh",
       ["panel.confirm_force"] = "Confirm force refresh",
       ["panel.cancel"] = "Cancel",
@@ -250,6 +251,9 @@ local function make_env()
     pluginDir = function() return plugin_dir end,
     togglePanel = function(id)
       env.calls.toggles[#env.calls.toggles + 1] = id
+    end,
+    openSettings = function()
+      env.calls.open_settings = (env.calls.open_settings or 0) + 1
     end,
     writeFile = function(path, content)
       env.calls.writes[#env.calls.writes + 1] = { path = path, content = content }
@@ -928,6 +932,11 @@ do
   find_button(root, "Refresh").props.onClick()
   eq(env.state_store["g435_refresh"], 1, "panel refresh requests normal refresh")
   eq(env.state_store["g435_force_refresh"], 0, "panel refresh is not forced")
+
+  local settings_button = find_button(root, "Settings")
+  check(settings_button ~= nil, "panel has settings button")
+  settings_button.props.onClick()
+  eq(env.calls.open_settings, 1, "settings button opens plugin settings")
 
   find_button(env.panel.current, "Force refresh").props.onClick()
   eq(env.state_store["g435_force_refresh"], 0, "force refresh needs confirmation")

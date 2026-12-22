@@ -1,5 +1,5 @@
 --!nonstrict
--- Panel: G435 battery details and refresh actions.
+-- Panel: G435 battery details, refresh actions and settings.
 --
 -- The panel only reads the service snapshot and asks the service to refresh.
 -- Normal refresh waits while audio is playing; forced refresh is explicit and
@@ -69,6 +69,12 @@ function render()
       variant = "secondary",
       controlSize = "sm",
       onClick = function() request(false) end,
+    }),
+    ui.button({
+      text = tr("panel.settings"),
+      variant = "ghost",
+      controlSize = "sm",
+      onClick = function() noctalia.openSettings() end,
     }),
   })
 

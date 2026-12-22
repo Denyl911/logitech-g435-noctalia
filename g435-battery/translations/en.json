@@ -47,6 +47,7 @@
   "ui.busy_hint": "Click for details",
   "panel.title": "G435",
   "panel.refresh": "Refresh",
+  "panel.settings": "Settings",
   "panel.force_refresh": "Force refresh",
   "panel.force_warning": "Forced read can interrupt audio/microphone for ~0.6 s.",
   "panel.confirm_force": "Confirm force refresh",

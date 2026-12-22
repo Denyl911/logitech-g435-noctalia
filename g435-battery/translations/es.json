@@ -47,6 +47,7 @@
   "ui.busy_hint": "Clic para más detalles",
   "panel.title": "G435",
   "panel.refresh": "Actualizar",
+  "panel.settings": "Ajustes",
   "panel.force_refresh": "Forzar actualización",
   "panel.force_warning": "La lectura forzada puede interrumpir audio/micrófono ~0.6 s.",
   "panel.confirm_force": "Confirmar forzado",
