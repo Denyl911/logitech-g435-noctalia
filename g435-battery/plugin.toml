@@ -1,0 +1,79 @@
+id = "Denyl911/g435-battery"
+name = "G435 Battery"
+version = "0.1.0"
+plugin_api = 43
+author = "Denyl911"
+license = "MIT"
+icon = "battery"
+description = "Battery and volume guard for the Logitech G435 Wireless Gaming Headset."
+tags = ["bar", "battery", "logitech", "headset"]
+
+[[setting]]
+key = "poll_seconds"
+type = "int"
+label_key = "settings.poll_seconds.label"
+description_key = "settings.poll_seconds.description"
+default = 900
+min = 60
+max = 3600
+step = 60
+
+[[setting]]
+key = "volume_guard"
+type = "bool"
+label_key = "settings.volume_guard.label"
+description_key = "settings.volume_guard.description"
+default = true
+
+[[setting]]
+key = "low_battery"
+type = "int"
+label_key = "settings.low_battery.label"
+description_key = "settings.low_battery.description"
+default = 15
+min = 1
+max = 100
+step = 1
+
+[[setting]]
+key = "notify_low"
+type = "bool"
+label_key = "settings.notify_low.label"
+description_key = "settings.notify_low.description"
+default = true
+
+[[setting]]
+key = "notify_errors"
+type = "bool"
+label_key = "settings.notify_errors.label"
+description_key = "settings.notify_errors.description"
+default = false
+
+[[widget]]
+id = "g435"
+entry = "g435.luau"
+
+  [[widget.setting]]
+  key = "show_percentage"
+  type = "bool"
+  label_key = "widget.show_percentage.label"
+  description_key = "widget.show_percentage.description"
+  default = true
+
+  [[widget.setting]]
+  key = "glyph"
+  type = "glyph"
+  label_key = "widget.glyph.label"
+  description_key = "widget.glyph.description"
+  default = "battery"
+
+  [[widget.setting]]
+  key = "show_voltage"
+  type = "bool"
+  label_key = "widget.show_voltage.label"
+  description_key = "widget.show_voltage.description"
+  default = true
+
+[[service]]
+id = "monitor"
+entry = "service.luau"

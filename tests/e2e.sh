@@ -58,7 +58,7 @@ fi
 python3 - "$TMP/tone.wav" <<'PY'
 import math, struct, sys, wave
 rate = 48000
-seconds = 2
+seconds = 5
 with wave.open(sys.argv[1], "w") as w:
     w.setnchannels(1)
     w.setsampwidth(2)
@@ -72,7 +72,7 @@ PY
 
 pw-play "$TMP/tone.wav" >/dev/null 2>&1 &
 player=$!
-sleep 1
+sleep 2
 set +e
 busy_out=$("$BIN" read 2>"$TMP/busy.err")
 busy_rc=$?
@@ -101,7 +101,13 @@ fi
 
 # Idle path. If something else is still playing on the G435, there is no
 # idle read to verify; skip rather than mistake the busy exit for a failure.
-sleep 2
+# Wait briefly for the busy test's sink input to disappear before skipping.
+for _ in $(seq 1 20); do
+  if ! "$BIN" status 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("audio_busy") else 1)'; then
+    break
+  fi
+  sleep 0.5
+done
 if "$BIN" status 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("audio_busy") else 1)'; then
   skip "G435 audio still busy; pause playback and re-run for idle read"
 else
@@ -121,6 +127,8 @@ assert 0 <= d["percent"] <= 100
       else
         bad "idle read JSON out of range: $read_out"
       fi
+  elif [[ $read_rc -eq 3 ]] && printf '%s' "$read_out" | grep -q '"busy":true'; then
+    skip "G435 audio still busy; pause playback and re-run for idle read"
   elif [[ $read_rc -eq 2 ]] && grep -qiE 'permission|denied' <<<"$read_out$read_err"; then
     skip "idle read blocked by hidraw permissions; run: sudo make install-udev, then re-run"
   else
