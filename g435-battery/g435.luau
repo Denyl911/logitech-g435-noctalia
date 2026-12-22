@@ -8,7 +8,7 @@ local state = noctalia.state.get("g435") or {}
 local last_text = ""
 local last_glyph = "battery"
 local last_color = "primary"
-local fmt = dofile(noctalia.pluginDir() .. "/format.luau")
+local fmt = require("./format.luau")
 
 local function tr(key)
   return noctalia.tr(key)

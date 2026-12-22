@@ -7,6 +7,13 @@
 local root = arg[1] or "."
 local plugin_dir = root .. "/g435-battery/"
 
+_G.require = function(name)
+  if name == "format.luau" or name == "./format.luau" then
+    return dofile(plugin_dir .. "/format.luau")
+  end
+  error("unknown module: " .. tostring(name))
+end
+
 local checks = 0
 local failures = 0
 

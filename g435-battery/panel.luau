@@ -10,7 +10,7 @@ local FORCE_REFRESH_KEY = "g435_force_refresh"
 
 local confirm_force = false
 local render
-local fmt = dofile(noctalia.pluginDir() .. "/format.luau")
+local fmt = require("./format.luau")
 
 local function tr(key)
   return noctalia.tr(key)
