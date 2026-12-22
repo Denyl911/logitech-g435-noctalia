@@ -53,7 +53,18 @@ else
   skip "G435 ALSA control not on card 0; skipping volume-guard test"
 fi
 
-# Busy path: play a tone on the default sink and require read to exit 3
+G435_SINK=$(pactl list short sinks | awk '$2 ~ /Logitech/ {print $1; exit}')
+if [[ -z $G435_SINK ]]; then
+  skip "G435 sink not found; skipping busy/force/idle e2e"
+  if [[ $fail -ne 0 ]]; then
+    echo "e2e: FAILURES"
+    exit 1
+  fi
+  echo "e2e: OK with skips"
+  exit 0
+fi
+
+# Busy path: play a tone on the G435 sink and require read to exit 3
 # without touching the headset.
 python3 - "$TMP/tone.wav" <<'PY'
 import math, struct, sys, wave
@@ -70,30 +81,45 @@ with wave.open(sys.argv[1], "w") as w:
     w.writeframes(frames)
 PY
 
-pw-play "$TMP/tone.wav" >/dev/null 2>&1 &
+pw-play --target "$G435_SINK" "$TMP/tone.wav" >/dev/null 2>&1 &
 player=$!
-sleep 2
-set +e
-busy_out=$("$BIN" read 2>"$TMP/busy.err")
-busy_rc=$?
-set -e
-if [[ $busy_rc -eq 3 ]] && printf '%s' "$busy_out" | grep -q '"busy":true'; then
-  ok "read exits 3 while audio is playing"
+busy_ready=0
+for _ in $(seq 1 50); do
+  if "$BIN" status 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("audio_busy") else 1)'; then
+    busy_ready=1
+    break
+  fi
+  sleep 0.1
+done
+if [[ $busy_ready -ne 1 ]]; then
+  bad "tone not playing on G435 (status never reported audio_busy)"
 else
-  bad "read did not return busy (rc=$busy_rc out=$busy_out err=$(cat "$TMP/busy.err"))"
+  set +e
+  busy_out=$("$BIN" read 2>"$TMP/busy.err")
+  busy_rc=$?
+  set -e
+  if [[ $busy_rc -eq 3 ]] && printf '%s' "$busy_out" | grep -q '"busy":true'; then
+    ok "read exits 3 while audio is playing"
+  else
+    bad "read did not return busy (rc=$busy_rc out=$busy_out err=$(cat "$TMP/busy.err"))"
+  fi
 fi
 
-# --force must bypass the busy check while the tone is still playing.
-set +e
-force_out=$("$BIN" read --force 2>"$TMP/force.err")
-force_rc=$?
-set -e
-if [[ $force_rc -eq 0 ]] && printf '%s' "$force_out" | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("ok") is True else 1)'; then
-  ok "read --force while busy reads"
-elif [[ $force_rc -eq 2 ]]; then
-  skip "read --force while busy returned USB/device error (rc 2): $(printf '%s' "$force_out$force_err" | tr '\n' ' '); not counted as pass"
+if [[ $busy_ready -eq 1 ]]; then
+  # --force must bypass the busy check while the tone is still playing.
+  set +e
+  force_out=$("$BIN" read --force 2>"$TMP/force.err")
+  force_rc=$?
+  set -e
+  if [[ $force_rc -eq 0 ]] && printf '%s' "$force_out" | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("ok") is True else 1)'; then
+    ok "read --force while busy reads"
+  elif [[ $force_rc -eq 2 ]]; then
+    skip "read --force while busy returned USB/device error (rc 2): $(printf '%s' "$force_out$force_err" | tr '\n' ' '); not counted as pass"
+  else
+    bad "read --force while busy unexpected rc=$force_rc out=$force_out err=$(cat "$TMP/force.err")"
+  fi
 else
-  bad "read --force while busy unexpected rc=$force_rc out=$force_out err=$(cat "$TMP/force.err")"
+  skip "read --force while busy skipped: tone not playing on G435"
 fi
 
 kill "$player" 2>/dev/null || true

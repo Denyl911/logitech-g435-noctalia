@@ -19,7 +19,7 @@
 
 - Helper busy detection ignores microphone/capture PCM, so normal reads no
   longer stall while only the mic is open.
-- e2e forced-read test runs while audio is busy and treats USB/device errors
+- e2e targets the G435 sink, polls `audio_busy`, and treats USB/device errors
   as explicit skips, not passes; skips are summarized.
 - Volume guard reports `no_device` when the headset is absent.
 - Config changes start an immediate read; `low_battery` is clamped to 99 with
