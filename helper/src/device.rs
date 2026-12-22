@@ -11,6 +11,7 @@
 use crate::protocol::{self, CAT_OTA, CAT_WIRELESS};
 use hidapi::{HidApi, HidDevice};
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -31,6 +32,7 @@ pub enum Error {
     NotFound,
     HeadsetOff,
     NoReply,
+    Terminated,
     Hid(hidapi::HidError),
 }
 
@@ -40,6 +42,7 @@ impl fmt::Display for Error {
             Error::NotFound => write!(f, "dongle non trovato"),
             Error::HeadsetOff => write!(f, "cuffia spenta o non collegata"),
             Error::NoReply => write!(f, "nessuna risposta dalla cuffia"),
+            Error::Terminated => write!(f, "terminato da segnale"),
             Error::Hid(e) => write!(f, "errore HID: {e}"),
         }
     }
@@ -52,6 +55,28 @@ impl From<hidapi::HidError> for Error {
 }
 
 type Result<T> = std::result::Result<T, Error>;
+
+static TERMINATED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_signal(_sig: libc::c_int) {
+    TERMINATED.store(true, Ordering::SeqCst);
+}
+
+/// Asks in-flight reads to abort at the next check so the session guard can
+/// send EXIT_BOOTLOADER. Without this, SIGTERM/SIGINT kills the process
+/// mid-session and leaves the dongle in the bridge bootloader, stopping
+/// audio until replug. The handler only sets a flag: async-signal-safe.
+pub fn install_signal_handlers() {
+    unsafe {
+        libc::signal(libc::SIGTERM, on_signal as *const () as libc::sighandler_t);
+        libc::signal(libc::SIGINT, on_signal as *const () as libc::sighandler_t);
+        libc::signal(libc::SIGHUP, on_signal as *const () as libc::sighandler_t);
+    }
+}
+
+fn terminated() -> bool {
+    TERMINATED.load(Ordering::SeqCst)
+}
 
 pub struct Reader {
     api: Option<HidApi>,
@@ -137,6 +162,9 @@ mod acb {
 
     impl Drop for Session<'_> {
         fn drop(&mut self) {
+            // Clear first: bridge() refuses to run once terminated, and the
+            // EXIT report must go out even when aborting from a signal.
+            TERMINATED.store(false, Ordering::SeqCst);
             if let Err(e) = bridge(self.dev, &EXIT_BOOTLOADER, &[]) {
                 debug(|| format!("exit bootloader failed: {e}"));
             }
@@ -161,6 +189,9 @@ mod acb {
 
             let deadline = Instant::now() + Duration::from_millis(1500);
             while Instant::now() < deadline {
+                if terminated() {
+                    return Err(Error::Terminated);
+                }
                 let mut buf = [0u8; FEATURE_LEN];
                 buf[0] = REPORT_ID;
                 let n = self.dev.get_feature_report(&mut buf)?;
@@ -191,6 +222,9 @@ mod acb {
     /// Sends a bridge message as an output report and waits for its ACK on the
     /// input endpoint (skipping volume-key reports that may be interleaved).
     fn bridge(dev: &HidDevice, op: &[u8; 2], body: &[u8]) -> Result<u8> {
+        if terminated() {
+            return Err(Error::Terminated);
+        }
         let mut report = [0u8; OUTPUT_LEN];
         report[0] = REPORT_ID;
         report[1..3].copy_from_slice(op);
@@ -208,6 +242,9 @@ mod acb {
         let deadline = Instant::now() + Duration::from_millis(800);
         let mut buf = [0u8; 64];
         while Instant::now() < deadline {
+            if terminated() {
+                return Err(Error::Terminated);
+            }
             let n = dev.read_timeout(&mut buf, 100)?;
             if n >= 2 && buf[0] == REPORT_ID {
                 return Ok(buf[1]);
@@ -218,6 +255,9 @@ mod acb {
 
     fn drain(dev: &HidDevice) -> Result<()> {
         for _ in 0..16 {
+            if terminated() {
+                return Err(Error::Terminated);
+            }
             let mut buf = [0u8; FEATURE_LEN];
             buf[0] = REPORT_ID;
             let n = dev.get_feature_report(&mut buf)?;
@@ -290,6 +330,9 @@ mod adf {
         let deadline = Instant::now() + Duration::from_millis(wait);
         let mut buf = [0u8; 65];
         while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+            if terminated() {
+                return Err(Error::Terminated);
+            }
             let n = dev.read_timeout(&mut buf, left.as_millis().max(1) as i32)?;
             if n > 0 {
                 debug(|| format!("reply {}", hex(&buf[..n])));

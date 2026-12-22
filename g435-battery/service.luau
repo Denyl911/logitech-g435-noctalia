@@ -204,6 +204,18 @@ local function handle_read(result)
     return
   end
 
+  if payload ~= nil and payload.error == "headset_off" then
+    next_read_at = now + ERROR_RETRY_MS
+    publish({
+      reading = false,
+      state = "headset_off",
+      audio_busy = false,
+      busy_since = nil,
+      last_error = nil,
+    }, { "busy_since" })
+    return
+  end
+
   local message = message_for(result, payload, "g435d read failed")
   next_read_at = now + ERROR_RETRY_MS
   publish({

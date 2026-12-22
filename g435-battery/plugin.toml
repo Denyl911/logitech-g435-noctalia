@@ -70,6 +70,13 @@ label_key = "widget.show_voltage.label"
 description_key = "widget.show_voltage.description"
 default = true
 
+[[setting]]
+key = "hide_when_no_headset"
+type = "bool"
+label_key = "widget.hide_when_no_headset.label"
+description_key = "widget.hide_when_no_headset.description"
+default = false
+
 [[panel]]
 id = "g435-panel"
 entry = "panel.luau"

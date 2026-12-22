@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `hide_when_no_headset` widget option: hide the bar widget while no headset
+  is detected (dongle absent or headset off). Errors stay visible.
+
 ### Fixed
 
 - Watchdog no longer starts a concurrent battery read when a helper times
@@ -10,6 +15,9 @@
   enumeration of the G435 at boot).
 - Helper always sends EXIT_BOOTLOADER via the session guard, including when
   ENTER_BOOTLOADER's ACK times out after the report was sent.
+- Helper handles SIGTERM/SIGINT/SIGHUP during a battery read by aborting into
+  the session guard, which always sends EXIT_BOOTLOADER instead of leaving
+  the dongle in its bridge bootloader.
 
 ## 0.1.0 — 2026-12-22 (release candidate)
 
@@ -41,6 +49,6 @@
 ### Verification
 
 - Helper unit tests: 6/6.
-- Plugin harness: 134 checks, 0 failures.
-- Package build/check: helper 6/6 and plugin 134/0; packaged plugin lint 0/0.
+- Plugin harness: 142 checks, 0 failures.
+- Package build/check: helper 6/6 and plugin 142/0; packaged plugin lint 0/0.
 - Package extract smoke: helper `status` and packaged plugin lint pass.

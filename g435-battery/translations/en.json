@@ -15,11 +15,14 @@
   "widget.glyph.description": "Icon shown in the bar widget. Use battery to make it follow the battery percentage.",
   "widget.show_voltage.label": "Show voltage in tooltip",
   "widget.show_voltage.description": "Include the battery voltage in the widget tooltip.",
+  "widget.hide_when_no_headset.label": "Hide when no headset",
+  "widget.hide_when_no_headset.description": "Hide the widget in the bar when no headset is detected (dongle absent or headset off).",
   "ui.title": "G435",
   "ui.state_ok": "OK",
   "ui.state_reading": "Reading…",
   "ui.state_busy": "Waiting for audio",
   "ui.state_no_device": "No headset",
+  "ui.state_headset_off": "Headset off",
   "ui.state_error": "Error",
   "ui.state_missing_helper": "Helper missing",
   "ui.battery": "Battery",
@@ -81,6 +84,7 @@
   "panel.state_reading": "Reading…",
   "panel.state_busy": "Busy — audio playing",
   "panel.state_no_device": "No headset",
+  "panel.state_headset_off": "Headset off",
   "panel.state_error": "Error",
   "panel.state_missing_helper": "Helper missing"
 }

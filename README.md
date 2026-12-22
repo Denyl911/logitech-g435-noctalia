@@ -117,6 +117,7 @@ Widget settings:
 | `show_percentage` | bool | true | Show the percentage in the bar. |
 | `glyph` | glyph | battery | Bar glyph. |
 | `show_voltage` | bool | true | Show millivolts in the tooltip. |
+| `hide_when_no_headset` | bool | false | Hide the bar widget while no headset is detected (dongle absent or headset off). Errors stay visible. |
 
 The service wakes every 2 s; battery reads are throttled by `poll_seconds`
 and skipped while audio is playing. Clicking the widget opens the panel.

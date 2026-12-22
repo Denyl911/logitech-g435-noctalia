@@ -15,11 +15,14 @@
   "widget.glyph.description": "Ícono que muestra el widget de la barra.",
   "widget.show_voltage.label": "Mostrar voltaje en la información",
   "widget.show_voltage.description": "Incluye el voltaje de la batería en la información del widget.",
+  "widget.hide_when_no_headset.label": "Ocultar sin auricular",
+  "widget.hide_when_no_headset.description": "Oculta el widget en la barra cuando no se detecta ningún auricular (dongle ausente o auricular apagado).",
   "ui.title": "G435",
   "ui.state_ok": "OK",
   "ui.state_reading": "Leyendo…",
   "ui.state_busy": "Esperando audio",
   "ui.state_no_device": "Sin auricular",
+  "ui.state_headset_off": "Auricular apagado",
   "ui.state_error": "Error",
   "ui.state_missing_helper": "Falta helper",
   "ui.battery": "Batería",
@@ -81,6 +84,7 @@
   "panel.state_reading": "Leyendo…",
   "panel.state_busy": "Ocupado — audio en reproducción",
   "panel.state_no_device": "Sin auricular",
+  "panel.state_headset_off": "Auricular apagado",
   "panel.state_error": "Error",
   "panel.state_missing_helper": "Falta helper"
 }

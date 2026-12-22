@@ -49,7 +49,7 @@ function render()
     status_color = "primary"
   elseif state.state == "error" or state.state == "missing_helper" then
     status_color = "error"
-  elseif state.state == "no_device" then
+  elseif state.state == "no_device" or state.state == "headset_off" then
     status_color = "on_surface_variant"
   end
   local icon = fmt.battery_glyph(state.percent, "battery")

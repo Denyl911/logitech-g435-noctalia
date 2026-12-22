@@ -91,6 +91,7 @@ fn print_json_err(value: serde_json::Value) -> i32 {
 }
 
 fn read_command(args: impl Iterator<Item = String>) -> i32 {
+    device::install_signal_handlers();
     let mut force = false;
     for arg in args {
         match arg.as_str() {
@@ -136,6 +137,11 @@ fn read_command(args: impl Iterator<Item = String>) -> i32 {
             "ok": false,
             "error": "no_reply",
             "message": "the dongle did not answer; replug it if this persists",
+        })),
+        Err(device::Error::Terminated) => print_json_err(json!({
+            "ok": false,
+            "error": "terminated",
+            "message": "terminated by signal; dongle bootloader exit sent",
         })),
         Err(device::Error::Hid(err)) => print_json_err(json!({
             "ok": false,

@@ -129,6 +129,8 @@ local function make_env()
       ["panel.state_reading"] = "Reading…",
       ["panel.state_busy"] = "Busy — audio playing",
       ["panel.state_no_device"] = "No headset",
+      ["panel.state_headset_off"] = "Headset off",
+      ["ui.state_headset_off"] = "Headset off",
       ["panel.state_error"] = "Error",
       ["panel.state_missing_helper"] = "Helper missing",
     },
@@ -269,6 +271,7 @@ local function make_env()
     setText = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "text", value = value } end,
     setGlyphColor = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "glyph_color", value = value } end,
     setTooltip = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "tooltip", value = value } end,
+    setVisible = function(value) env.barWidget.calls[#env.barWidget.calls + 1] = { kind = "visible", value = value } end,
   }
 
   env.panel = { renders = {}, current = nil }
@@ -606,6 +609,15 @@ end
 do
   local env = make_env()
   env.config.volume_guard = false
+  env.push({ ok = false, error = "headset_off", message = "the dongle reports the headset as off or not connected" }, 2)
+  load_service(env)
+  eq(state_of(env).state, "headset_off", "headset_off reports its own state")
+  eq(state_of(env).last_error, nil, "headset_off is not stored as an error")
+end
+
+do
+  local env = make_env()
+  env.config.volume_guard = false
   env.defer_reads = true
   env.read_ok(31, 3675)
   load_service(env)
@@ -754,6 +766,7 @@ do
   env.watchers.g435[1](none)
   eq(last_call(env, "text").value, "–", "no device dash")
   eq(last_call(env, "glyph_color").value, "on_surface_variant", "no device muted color")
+  eq(last_call(env, "visible").value, true, "widget visible by default without device")
 
   local failed = {
     state = "error",
@@ -793,6 +806,31 @@ do
   env.state_store.g435 = reading
   env.watchers.g435[1](reading)
   eq(last_call(env, "text").value, "…", "reading ellipsis")
+end
+
+do
+  local env = make_env()
+  env.config.hide_when_no_headset = true
+  env.config.low_battery = 15
+  local function st(name, percent)
+    return {
+      state = name, percent = percent, millivolts = 3800, updated_at = env.NOW,
+      last_error = nil, audio_busy = false, volume_guard = "ok", volume_value = 174,
+      volume_max = 175, helper_available = true, poll_seconds = 900, reading = false,
+      busy_since = nil,
+    }
+  end
+  env.state_store.g435 = st("ok", 50)
+  load_widget(env)
+  eq(last_call(env, "visible").value, true, "hide option keeps widget with headset")
+  env.watchers.g435[1](st("no_device", nil))
+  eq(last_call(env, "visible").value, false, "hide option hides widget without dongle")
+  env.watchers.g435[1](st("headset_off", nil))
+  eq(last_call(env, "visible").value, false, "hide option hides widget when headset off")
+  env.watchers.g435[1](st("error", nil))
+  eq(last_call(env, "visible").value, true, "hide option keeps widget on error")
+  env.watchers.g435[1](st("ok", 50))
+  eq(last_call(env, "visible").value, true, "hide option restores widget with headset")
 end
 
 do

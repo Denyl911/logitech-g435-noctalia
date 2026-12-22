@@ -30,6 +30,13 @@ local function render()
   local threshold = math.min(99, tonumber(noctalia.getConfig("low_battery")) or 15)
   local icon = fmt.battery_glyph(state ~= nil and state.percent or nil, glyph)
 
+  local hide_no_headset = noctalia.getConfig("hide_when_no_headset") == true
+  local no_headset = state ~= nil
+    and (state.state == "no_device" or state.state == "headset_off")
+  if barWidget.setVisible then
+    barWidget.setVisible(not (hide_no_headset and no_headset))
+  end
+
   barWidget.setGlyph(icon)
 
   local text = ""
@@ -56,7 +63,7 @@ local function render()
       text = "…"
     end
     color = "warning"
-  elseif state.state == "no_device" then
+  elseif state.state == "no_device" or state.state == "headset_off" then
     text = "–"
     color = "on_surface_variant"
   elseif state.state == "error" or state.state == "missing_helper" then
